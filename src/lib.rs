@@ -1,14 +1,15 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! fincalc: Evaluates text expressions for financial calculations, avoiding floating-point errors
+#![warn(missing_docs)]
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+mod engine;
+mod number;
+mod operations;
+mod errors;
+mod expression;
+mod tokenizer;
+mod parser;
+mod evaluator;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use engine::{Config, FinCalc};
+pub use errors::{CalcError, ParseNumberError, SyntaxError, TokenizerError};
+pub use number::{ExactNum, Rounding};

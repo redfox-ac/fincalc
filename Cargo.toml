@@ -2,6 +2,18 @@
 name = "fincalc"
 version = "0.1.0"
 edition = "2024"
+description = "Evaluates text expressions for financial calculations, avoiding floating-point errors"
+license = "MIT"
+repository = "https://github.com/redfox-ac/fincalc"
+keywords = ["finance", "calculator", "expression", "decimal", "evaluator"]
+categories = ["finance", "mathematics"]
+include = ["/src/**/*.rs", "/README.md", "/LICENSE"]
 
 [dependencies]
-rust_decimal = "1.43.0"
+rust_decimal = { version = "1.43.0", features = ["maths", "macros"] }
+
+[lints.rust]
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+float_arithmetic = "warn"

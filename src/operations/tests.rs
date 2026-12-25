@@ -1,0 +1,168 @@
+use super::*;
+
+fn n(s: &str) -> ExactNum {
+    s.parse().unwrap()
+}
+
+fn max() -> ExactNum {
+    n("79228162514264337593543950335")
+}
+
+fn min() -> ExactNum {
+    n("-79228162514264337593543950335")
+}
+
+fn assert_close(got: Result<ExactNum, CalcError>, want: &str, input: &str) {
+    let got = got.unwrap_or_else(|e| panic!("input: {input}, error: {e:?}"));
+    let error = got.sub(n(want)).unwrap();
+    let limit = n("0.00000000000000000001");
+    assert!(limit.neg().unwrap() < error && error < limit, "input: {input}, got: {got}, expected: {want}");
+}
+
+#[test]
+fn arithmetic() {
+    let cases = [
+        (Op::Add, "0.1", "0.2", "0.3"),
+        (Op::Sub, "1", "3", "-2"),
+        (Op::Mul, "1.5", "2", "3"),
+        (Op::Mul, "-2", "-3", "6"),
+        (Op::Div, "1", "4", "0.25"),
+        (Op::Div, "0", "5", "0"),
+    ];
+    for (op, a, b, want) in cases {
+        assert_eq!(op.apply(n(a), n(b)), Ok(n(want)), "{a} {op:?} {b}");
+    }
+}
+
+#[test]
+fn div_by_zero() {
+    for zero in ["0", "0.00"] {
+        assert_eq!(Op::Div.apply(n("1"), n(zero)), Err(CalcError::DivByZero), "1 / {zero}");
+    }
+}
+
+#[test]
+fn overflow() {
+    assert_eq!(Op::Add.apply(max(), n("1")), Err(CalcError::Overflow));
+    assert_eq!(Op::Sub.apply(min(), n("1")), Err(CalcError::Overflow));
+    assert_eq!(Op::Mul.apply(max(), n("2")), Err(CalcError::Overflow));
+    assert_eq!(Op::Div.apply(max(), n("0.1")), Err(CalcError::Overflow));
+}
+
+#[test]
+fn power_with_integer_exponent_is_exact() {
+    let cases = [
+        ("2", "10", "1024"),
+        ("1.5", "2", "2.25"),
+        ("2", "3.0", "8"),
+        ("-2", "2", "4"),
+        ("-2", "3", "-8"),
+        ("2", "-2", "0.25"),
+        ("-2", "-3", "-0.125"),
+        ("5", "0", "1"),
+        ("0", "0", "1"),
+        ("0", "3", "0"),
+        ("2", "95", "39614081257132168796771975168"),
+        ("10", "-28", "0.0000000000000000000000000001"),
+    ];
+    for (a, b, want) in cases {
+        assert_eq!(Op::Pow.apply(n(a), n(b)), Ok(n(want)), "{a} ^ {b}");
+    }
+}
+
+#[test]
+fn power_of_small_base_with_negative_integer_exponent_keeps_digits() {
+    let cases = [
+        ("0.5", "-1", "2"),
+        ("0.5", "-90", "1237940039285380274899124224"),
+        ("-0.5", "-90", "1237940039285380274899124224"),
+        ("-0.5", "-91", "-2475880078570760549798248448"),
+        ("0.1", "-28", "10000000000000000000000000000"),
+        ("0.0000000000000000000000000001", "-1", "10000000000000000000000000000"),
+    ];
+    for (a, b, want) in cases {
+        assert_eq!(Op::Pow.apply(n(a), n(b)), Ok(n(want)), "{a} ^ {b}");
+    }
+    assert_eq!(Op::Pow.apply(n("0.5"), n("-97")), Err(CalcError::Overflow));
+}
+
+#[test]
+fn power_with_decimal_exponent() {
+    let cases = [
+        ("4", "0.5", "2"),
+        ("2", "0.5", "1.4142135623730950488016887242"),
+        ("100", "-0.5", "0.1"),
+        ("0.0001", "0.5", "0.01"),
+        ("1000000", "0.5", "1000"),
+        ("0", "0.5", "0"),
+    ];
+    for (a, b, want) in cases {
+        assert_close(Op::Pow.apply(n(a), n(b)), want, &format!("{a} ^ {b}"));
+    }
+}
+
+#[test]
+fn power_of_negative_base_with_odd_denominator() {
+    let cases = [
+        ("-8", ("1", "3"), "-2"),
+        ("-8", ("2", "3"), "4"),
+        ("-8", ("5", "3"), "-32"),
+        ("-8", ("2", "6"), "-2"),
+        ("-8", ("-1", "3"), "-0.5"),
+        ("-8", ("-2", "3"), "0.25"),
+        ("-32", ("1", "5"), "-2"),
+        ("-0.001", ("1", "3"), "-0.1"),
+        ("-1000000000", ("1", "3"), "-1000"),
+    ];
+    for (a, (num, den), want) in cases {
+        let b = Op::Div.apply(n(num), n(den)).unwrap();
+        assert_close(Op::Pow.apply(n(a), b), want, &format!("{a} ^ ({num}/{den})"));
+    }
+}
+
+#[test]
+fn power_of_negative_base_without_odd_denominator_is_domain_error() {
+    for (a, b) in [("-4", "0.5"), ("-4", "-0.5"), ("-4", "0.25"), ("-2", "1.4142135623730950488016887242")] {
+        assert_eq!(Op::Pow.apply(n(a), n(b)), Err(CalcError::Domain), "{a} ^ {b}");
+    }
+}
+
+#[test]
+fn zero_to_negative_power() {
+    for b in ["-1", "-0.5"] {
+        assert_eq!(Op::Pow.apply(n("0"), n(b)), Err(CalcError::DivByZero), "0 ^ {b}");
+    }
+}
+
+#[test]
+fn power_overflow() {
+    for (a, b) in [("2", "96"), ("-2", "97"), ("10", "28.9"), ("-1000000000000", "2.6")] {
+        assert_eq!(Op::Pow.apply(n(a), n(b)), Err(CalcError::Overflow), "{a} ^ {b}");
+    }
+}
+
+#[test]
+fn negate() {
+    for (input, want) in [("3", "-3"), ("-3", "3"), ("0", "0")] {
+        assert_eq!(UnaryOp::Neg.apply(n(input)), Ok(n(want)), "-({input})");
+    }
+}
+
+#[test]
+fn precedence_order() {
+    assert_eq!(Op::Add.prec(), Op::Sub.prec());
+    assert_eq!(Op::Mul.prec(), Op::Div.prec());
+
+    assert!(Prec::Lowest < Op::Add.prec());
+    assert!(Op::Add.prec() < Op::Mul.prec());
+    assert!(Op::Mul.prec() < UnaryOp::Neg.prec());
+    assert!(UnaryOp::Neg.prec() < Op::Pow.prec());
+}
+
+#[test]
+fn associativity() {
+    for op in [Op::Add, Op::Sub, Op::Mul, Op::Div] {
+        assert_eq!(op.assoc(), Assoc::Left, "{op:?}");
+    }
+    assert_eq!(Op::Pow.assoc(), Assoc::Right);
+}
