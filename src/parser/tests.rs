@@ -6,7 +6,14 @@ fn show_with_parentheses(steps: &[Step]) -> String {
     for step in steps {
         let shown = match step {
             Number(num) => num.to_string(),
-            Unary(UnaryOp::Neg) => format!("(-{})", stack.pop().unwrap()),
+            Unary(op) => {
+                let sym = match op {
+                    UnaryOp::Neg => "-",
+                    UnaryOp::Ln => "ln ",
+                    UnaryOp::Sqrt => "sqrt ",
+                };
+                format!("({sym}{})", stack.pop().unwrap())
+            }
             Binary(op) => {
                 let sym = match op {
                     Op::Add => "+",
@@ -102,6 +109,43 @@ fn power_binds_before_negative_sign() {
 }
 
 #[test]
+fn functions() {
+    check(&[
+        ("ln 2", "(ln 2)"),
+        ("ln(2)", "(ln 2)"),
+        ("sqrt(1+2)", "(sqrt (1 + 2))"),
+        ("ln(ln(2))", "(ln (ln 2))"),
+        ("sqrt ln 2", "(sqrt (ln 2))"),
+        ("ln(2)+1", "((ln 2) + 1)"),
+        ("sqrt 9*4", "((sqrt 9) * 4)"),
+        ("2^ln(3)", "(2 ^ (ln 3))"),
+        ("ln -2", "(ln (-2))"),
+        ("-ln 2", "(-(ln 2))"),
+    ]);
+}
+
+#[test]
+fn power_binds_before_function_without_parentheses() {
+    check(&[("ln 2^2", "(ln (2 ^ 2))"), ("sqrt ln 2^2", "(sqrt (ln (2 ^ 2)))")]);
+}
+
+#[test]
+fn function_with_parentheses_binds_before_power() {
+    check(&[
+        ("ln(2)^2", "((ln 2) ^ 2)"),
+        ("-ln(2)^2", "(-((ln 2) ^ 2))"),
+        ("ln(ln(2))^2", "((ln (ln 2)) ^ 2)"),
+        ("sqrt ln(2)^2", "(sqrt ((ln 2) ^ 2))"),
+        ("2^ln(3)^2", "(2 ^ ((ln 3) ^ 2))"),
+    ]);
+}
+
+#[test]
+fn negative_sign_before_parentheses_binds_after_power() {
+    check(&[("-(2)^2", "(-(2 ^ 2))"), ("2-(3)^2", "(2 - (3 ^ 2))")]);
+}
+
+#[test]
 fn parentheses() {
     check(&[
         ("((1))", "1"),
@@ -116,25 +160,25 @@ fn parentheses() {
 
 #[test]
 fn unexpected_end() {
-    check_error(&["", "1+", "-", "(", "(1+"], SyntaxError::UnexpectedEnd);
+    check_error(&["", "1+", "-", "(", "(1+", "ln", "ln("], SyntaxError::UnexpectedEnd);
 }
 
 #[test]
 fn unclosed_paren() {
-    check_error(&["(1", "(1+2", "((1)", "2*(3+4"], SyntaxError::UnclosedParen);
+    check_error(&["(1", "(1+2", "((1)", "2*(3+4", "ln(2"], SyntaxError::UnclosedParen);
 }
 
 #[test]
 fn unexpected_token_at_start_of_value() {
-    check_error(&["*3", "1+*2", "()", ")"], SyntaxError::UnexpectedToken);
+    check_error(&["*3", "1+*2", "()", ")", "ln()", "ln*2"], SyntaxError::UnexpectedToken);
 }
 
 #[test]
 fn leftover_tokens() {
-    check_error(&["1 2", "1)", "(1)2", "(1 2)", "2(3)"], SyntaxError::UnexpectedToken);
+    check_error(&["1 2", "1)", "(1)2", "(1 2)", "2(3)", "2ln(3)", "(2)ln 3", "ln 2)"], SyntaxError::UnexpectedToken);
 }
 
 #[test]
 fn unknown_symbols_and_names() {
-    check_error(&["1 $ 2", "(1 $ 2)", "$", "ln(3)"], SyntaxError::UnexpectedToken);
+    check_error(&["1 $ 2", "(1 $ 2)", "$", "abc(3)", "LN(3)", "lnsqrt 4"], SyntaxError::UnexpectedToken);
 }

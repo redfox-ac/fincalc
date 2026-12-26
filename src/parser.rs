@@ -21,10 +21,14 @@ pub(crate) fn parse(tokens: &[Token]) -> Result<Vec<Step>, SyntaxError> {
                 pending.push(Pending::LParen);
             }
             (true, Token::Sym(_)) => {
-                pending.push(Pending::Step(Unary(token.to_unary_op().ok_or(SyntaxError::UnexpectedToken)?)));
+                let op = token.to_unary_op().ok_or(SyntaxError::UnexpectedToken)?;
+                pending.push(Pending::Step(Unary(op)));
             }
             (false, Token::RParen) => {
                 while let Pending::Step(step) = pending.pop().ok_or(SyntaxError::UnexpectedToken)? {
+                    steps.push(step)
+                }
+                if let Some(Pending::Step(step)) = pending.pop_if(|top| matches!(top, Pending::Step(Unary(op)) if op.is_function())) {
                     steps.push(step)
                 }
             }
@@ -53,13 +57,6 @@ pub(crate) fn parse(tokens: &[Token]) -> Result<Vec<Step>, SyntaxError> {
 }
 
 impl Token<'_> {
-
-    fn to_unary_op(self) -> Option<UnaryOp> {
-        match self {
-            Token::Sym("-") => Some(UnaryOp::Neg),
-            _ => None,
-        }
-    }
     fn to_binary_op(self) -> Option<Op> {
         match self {
             Token::Sym("+") => Some(Op::Add),
@@ -67,6 +64,15 @@ impl Token<'_> {
             Token::Sym("*") => Some(Op::Mul),
             Token::Sym("/") => Some(Op::Div),
             Token::Sym("^") => Some(Op::Pow),
+            _ => None,
+        }
+    }
+
+    fn to_unary_op(self) -> Option<UnaryOp> {
+        match self {
+            Token::Sym("-") => Some(UnaryOp::Neg),
+            Token::Sym("ln") => Some(UnaryOp::Ln),
+            Token::Sym("sqrt") => Some(UnaryOp::Sqrt),
             _ => None,
         }
     }

@@ -135,6 +135,44 @@ fn power_too_large_or_too_close_to_zero_is_overflow() {
 }
 
 #[test]
+fn functions() {
+    check(&[
+        ("sqrt(16)", "4"),
+        ("sqrt 9*4", "12"),
+        ("sqrt(sqrt(16))", "2"),
+        ("-sqrt(4)", "-2"),
+        ("2^sqrt(4)", "4"),
+        ("sqrt(3^2+4^2)", "5"),
+        ("ln(1)", "0"),
+        ("ln(2)", "0.693147180559945309417232"),
+    ]);
+}
+
+#[test]
+fn power_of_function_depends_on_parentheses() {
+    check(&[("sqrt(4)^2", "4"), ("sqrt 4^2", "4"), ("sqrt(4)^3", "8"), ("-sqrt(9)^2", "-9")]);
+    assert_eq!(evaluate("ln(2)^2"), evaluate("(ln 2)^2"));
+    assert_eq!(evaluate("ln 2^2"), evaluate("ln(2^2)"));
+    assert_ne!(evaluate("ln(2)^2"), evaluate("ln 2^2"));
+}
+
+#[test]
+fn function_results_are_cleaned_up() {
+    check(&[
+        ("sqrt(2)^2", "2"),
+        ("sqrt(2)^2-2", "0"),
+        ("ln(8)/ln(2)", "3"),
+        ("2^0.5-sqrt(2)", "0"),
+    ]);
+}
+
+#[test]
+fn function_errors() {
+    check_error(&["ln(0)", "ln 0", "ln(1-1)"], CalcError::DivByZero);
+    check_error(&["sqrt(-4)", "sqrt -4", "ln(-1)", "ln(1-2)"], CalcError::Domain);
+}
+
+#[test]
 fn long_and_deep_expressions_do_not_overflow_stack() {
     let count = 100_000;
     check(&[
@@ -142,6 +180,8 @@ fn long_and_deep_expressions_do_not_overflow_stack() {
         (&format!("{}1{}", "(".repeat(count), ")".repeat(count)), "1"),
         (&format!("{}1", "-".repeat(count)), "1"),
         (&format!("{}1", "1^".repeat(count)), "1"),
+        (&format!("{}1", "sqrt ".repeat(count)), "1"),
+        (&format!("{}1{}", "sqrt(".repeat(count), ")".repeat(count)), "1"),
     ]);
 }
 
