@@ -1,8 +1,8 @@
 use crate::errors::CalcError;
-use crate::evaluator::compute;
+use crate::expression::evaluator::compute;
 use crate::number::ExactNum;
-use crate::parser::parse;
-use crate::tokenizer::tokenize;
+use crate::expression::parser::parse;
+use crate::expression::tokenizer::tokenize;
 
 /// A calculator that evaluates expressions
 ///

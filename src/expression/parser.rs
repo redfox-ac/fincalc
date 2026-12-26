@@ -1,8 +1,8 @@
 use crate::errors::SyntaxError;
 use crate::expression::Step;
 use crate::expression::Step::{Number, Unary, Binary};
-use crate::tokenizer::Token;
-use crate::operations::{Assoc, Op, Prec, UnaryOp};
+use crate::expression::tokenizer::Token;
+use crate::expression::operations::{Assoc, Op, Prec, UnaryOp};
 
 enum Pending { LParen, Step(Step) }
 
