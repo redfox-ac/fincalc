@@ -11,11 +11,11 @@ use crate::tokenizer::tokenize;
 /// ```
 /// use fincalc::{Config, FinCalc};
 ///
-/// let calc = FinCalc::new(Config::default());
+/// let calc = FinCalc::default();
 ///
 /// assert_eq!(calc.evaluate("1+2*3/4").unwrap().to_string(), "2.5");
 /// ```
-#[derive(Debug)]
+#[derive(Default, Debug)]
 pub struct FinCalc {
     config: Config,
 }
