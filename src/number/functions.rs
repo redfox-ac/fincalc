@@ -3,9 +3,10 @@ use rust_decimal::prelude::ToPrimitive;
 use super::ExactNum;
 
 /// Rounding method used by [`ExactNum::round`].
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, Default)]
 pub enum Rounding {
     /// Banker's rounding.
+    #[default]
     HalfEven,
     /// Round half away from zero.
     HalfUp,
