@@ -21,6 +21,7 @@ pub struct FinCalc {
 }
 impl FinCalc {
     /// Creates a calculator with the given configuration.
+    #[must_use]
     pub fn new(config: Config) -> Self {
         Self { config }
     }

@@ -3,7 +3,7 @@ use rust_decimal::prelude::ToPrimitive;
 use super::ExactNum;
 
 /// Rounding method used by [`ExactNum::round`].
-#[derive(Debug)]
+#[derive(Copy, Clone, Debug)]
 pub enum Rounding {
     /// Banker's rounding.
     HalfEven,
@@ -31,6 +31,7 @@ impl ExactNum {
     /// assert_eq!(res.round(0, Rounding::Down).to_string(), "12");
     /// assert_eq!(res.round(0, Rounding::Up).to_string(), "13");
     /// ```
+    #[must_use]
     pub fn round(self, dp: u32, rounding: Rounding) -> Self {
         let rounding = match rounding {
             Rounding::HalfEven => RoundingStrategy::MidpointNearestEven,

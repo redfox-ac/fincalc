@@ -43,9 +43,7 @@ impl Op {
 impl UnaryOp {
     pub fn prec(self) -> Prec {
         match self {
-            UnaryOp::Neg => Prec::Prefix,
-            UnaryOp::Ln => Prec::Prefix,
-            UnaryOp::Sqrt => Prec::Prefix,
+            UnaryOp::Neg | UnaryOp::Ln | UnaryOp::Sqrt => Prec::Prefix,
         }
     }
 

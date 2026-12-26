@@ -15,16 +15,19 @@ impl ExactNum {
     pub const ONE: Self = Self(Decimal::ONE);
 
     /// Returns true if the number is 0, false otherwise.
+    #[must_use]
     pub fn is_zero(self) -> bool {
         self.0.is_zero()
     }
 
     /// Returns true if the number is less than 0, false otherwise.
+    #[must_use]
     pub fn is_negative(self) -> bool {
         self.0.is_sign_negative() && !self.is_zero()
     }
 
     /// Returns true if the number has no fractional part, false otherwise.
+    #[must_use]
     pub fn is_integer(self) -> bool {
         self.0.fract().is_zero()
     }

@@ -16,4 +16,6 @@ rust_decimal = { version = "1.43.0", features = ["maths", "macros"] }
 missing_debug_implementations = "warn"
 
 [lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unnecessary_wraps = "allow"
 float_arithmetic = "warn"

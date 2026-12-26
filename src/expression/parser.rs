@@ -26,10 +26,10 @@ pub(crate) fn parse(tokens: &[Token]) -> Result<Vec<Step>, SyntaxError> {
             }
             (false, Token::RParen) => {
                 while let Pending::Step(step) = pending.pop().ok_or(SyntaxError::UnexpectedToken)? {
-                    steps.push(step)
+                    steps.push(step);
                 }
                 if let Some(Pending::Step(step)) = pending.pop_if(|top| matches!(top, Pending::Step(Unary(op)) if op.is_function())) {
-                    steps.push(step)
+                    steps.push(step);
                 }
             }
             (false, Token::Sym(_)) => {
@@ -84,7 +84,7 @@ impl Pending {
             Pending::LParen => Prec::Lowest,
             Pending::Step(Unary(op)) => op.prec(),
             Pending::Step(Binary(op)) => op.prec(),
-            _ => unreachable!(),
+            Pending::Step(_) => unreachable!(),
         };
         prec > op.prec() || prec == op.prec() && op.assoc() == Assoc::Left
     }

@@ -39,7 +39,7 @@ pub(crate) fn tokenize(src: &str) -> Result<Vec<Token<'_>>, TokenizerError> {
                     ')' => Token::RParen,
                     _ => Token::Sym(&src[pos..pos + chr.len_utf8()]),
                 }
-            )
+            );
         }
     }
 
