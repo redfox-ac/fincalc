@@ -11,11 +11,11 @@ use crate::tokenizer::tokenize;
 /// ```
 /// use fincalc::{Config, FinCalc};
 ///
-/// let calc = FinCalc::new(Config::default());
+/// let calc = FinCalc::default();
 ///
 /// assert_eq!(calc.evaluate("1+2*3/4").unwrap().to_string(), "2.5");
 /// ```
-#[derive(Debug)]
+#[derive(Default, Debug)]
 pub struct FinCalc {
     config: Config,
 }
@@ -29,7 +29,7 @@ impl FinCalc {
     ///
     /// # Errors
     ///
-    /// - [`CalcError::DivByZero`]: The expression divides by zero
+    /// - [`CalcError::DivByZero`]: The expression divides by zero or its result is infinite
     /// - [`CalcError::Domain`]: The result is outside the representable number system
     /// - [`CalcError::Overflow`]: The result or an intermediate value is outside the representable range
     /// - [`CalcError::Tokenizer`]: A number is malformed or too long

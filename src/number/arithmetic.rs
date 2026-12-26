@@ -46,6 +46,23 @@ impl ExactNum {
     pub(crate) fn neg(self) -> Result<ExactNum, CalcError> {
         Ok(ExactNum(-self.0))
     }
+
+    pub(crate) fn ln(self) -> Result<ExactNum, CalcError> {
+        if self.is_zero() {
+            return Err(CalcError::DivByZero);
+        }
+        if self.is_negative() {
+            return Err(CalcError::Domain)
+        }
+        wrap(Some(self.0.ln()))
+    }
+
+    pub(crate) fn sqrt(self) -> Result<ExactNum, CalcError> {
+        if self.is_negative() {
+            return Err(CalcError::Domain);
+        }
+        wrap(self.0.abs().sqrt())
+    }
 }
 
 fn wrap(r: Option<Decimal>) -> Result<ExactNum, CalcError> {

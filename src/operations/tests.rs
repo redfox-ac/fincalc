@@ -149,9 +149,84 @@ fn negate() {
 }
 
 #[test]
+fn natural_logarithm() {
+    let cases = [
+        ("1", "0"),
+        ("2", "0.6931471805599453094172321215"),
+        ("10", "2.3025850929940456840179914547"),
+        ("0.5", "-0.6931471805599453094172321215"),
+        ("0.0000000000000000000000000001", "-64.472382603833279152503760732"),
+        ("79228162514264337593543950335", "66.542129333754749704054283660"),
+    ];
+    for (input, want) in cases {
+        assert_close(UnaryOp::Ln.apply(n(input)), want, &format!("ln {input}"));
+    }
+}
+
+#[test]
+fn square_root() {
+    let cases = [
+        ("2", "1.4142135623730950488016887242"),
+        ("0.5", "0.7071067811865475244008443621"),
+        ("79228162514264337593543950335", "281474976710656"),
+    ];
+    for (input, want) in cases {
+        assert_close(UnaryOp::Sqrt.apply(n(input)), want, &format!("sqrt {input}"));
+    }
+}
+
+#[test]
+fn square_root_of_perfect_square_is_exact() {
+    let cases = [
+        ("0", "0"),
+        ("1", "1"),
+        ("144", "12"),
+        ("2.25", "1.5"),
+        ("0.0001", "0.01"),
+        ("0.0000000000000000000000000001", "0.00000000000001"),
+        ("79228162514263774643590529025", "281474976710655"),
+    ];
+    for (input, want) in cases {
+        assert_eq!(UnaryOp::Sqrt.apply(n(input)), Ok(n(want)), "sqrt {input}");
+    }
+}
+
+#[test]
+fn square_root_of_negative_zero() {
+    let zero = n("0").neg().unwrap();
+    assert_eq!(UnaryOp::Sqrt.apply(zero), Ok(n("0")));
+}
+
+#[test]
+fn natural_logarithm_of_zero() {
+    let zero = n("0");
+    for input in [zero, zero.neg().unwrap()] {
+        assert_eq!(UnaryOp::Ln.apply(input), Err(CalcError::DivByZero));
+    }
+}
+
+#[test]
+fn functions_of_negative_number_are_domain_errors() {
+    for input in ["-1", "-0.0000000000000000000000000001"] {
+        assert_eq!(UnaryOp::Ln.apply(n(input)), Err(CalcError::Domain), "ln {input}");
+        assert_eq!(UnaryOp::Sqrt.apply(n(input)), Err(CalcError::Domain), "sqrt {input}");
+    }
+}
+
+#[test]
+fn only_named_operators_are_functions() {
+    assert!(UnaryOp::Ln.is_function());
+    assert!(UnaryOp::Sqrt.is_function());
+    assert!(!UnaryOp::Neg.is_function());
+}
+
+#[test]
 fn precedence_order() {
     assert_eq!(Op::Add.prec(), Op::Sub.prec());
     assert_eq!(Op::Mul.prec(), Op::Div.prec());
+
+    assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Ln.prec());
+    assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Sqrt.prec());
 
     assert!(Prec::Lowest < Op::Add.prec());
     assert!(Op::Add.prec() < Op::Mul.prec());

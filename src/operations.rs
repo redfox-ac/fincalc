@@ -5,7 +5,7 @@ use crate::number::ExactNum;
 pub(crate) enum Op { Add, Sub, Mul, Div, Pow }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum UnaryOp { Neg }
+pub(crate) enum UnaryOp { Neg, Ln, Sqrt }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Prec { Lowest, Sum, Product, Prefix, Power }
@@ -44,13 +44,21 @@ impl UnaryOp {
     pub fn prec(self) -> Prec {
         match self {
             UnaryOp::Neg => Prec::Prefix,
+            UnaryOp::Ln => Prec::Prefix,
+            UnaryOp::Sqrt => Prec::Prefix,
         }
     }
 
     pub fn apply(self, a: ExactNum) -> Result<ExactNum, CalcError> {
         match self {
             UnaryOp::Neg => a.neg(),
+            UnaryOp::Ln => a.ln(),
+            UnaryOp::Sqrt => a.sqrt(),
         }
+    }
+
+    pub fn is_function(self) -> bool {
+        matches!(self, UnaryOp::Ln | UnaryOp::Sqrt)
     }
 }
 
