@@ -4,7 +4,7 @@ use std::fmt;
 /// An error that occurs when evaluating an expression with [`FinCalc::evaluate`](crate::FinCalc::evaluate)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CalcError {
-    /// The expression divides by zero
+    /// The expression divides by zero or its result is infinite (`1/0`, `ln(0)`)
     DivByZero,
     /// The result is outside the representable number system (`(-4)^0.5`)
     Domain,

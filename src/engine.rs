@@ -29,7 +29,7 @@ impl FinCalc {
     ///
     /// # Errors
     ///
-    /// - [`CalcError::DivByZero`]: The expression divides by zero
+    /// - [`CalcError::DivByZero`]: The expression divides by zero or its result is infinite
     /// - [`CalcError::Domain`]: The result is outside the representable number system
     /// - [`CalcError::Overflow`]: The result or an intermediate value is outside the representable range
     /// - [`CalcError::Tokenizer`]: A number is malformed or too long
