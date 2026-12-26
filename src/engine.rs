@@ -53,11 +53,16 @@ impl FinCalc {
         let parsed = parse(&tokens)?;
         let number = compute(&parsed)?;
 
-        let number =  match self.config.max_digits {
+        self.apply_max_digits(number)
+    }
+}
+
+impl FinCalc {
+    fn apply_max_digits(&self, number: ExactNum) -> Result<ExactNum, CalcError> {
+        let number = match self.config.max_digits {
             Some(digits) => number.limit_digits(digits),
             None => number,
         };
-
         Ok(number)
     }
 }
