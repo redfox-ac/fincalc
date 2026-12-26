@@ -5,6 +5,7 @@ mod engine;
 mod number;
 mod errors;
 mod expression;
+mod macros;
 
 pub use engine::{Config, FinCalc};
 pub use errors::{CalcError, ParseNumberError, SyntaxError, TokenizerError};
