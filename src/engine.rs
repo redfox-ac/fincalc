@@ -4,7 +4,7 @@ use crate::number::ExactNum;
 use crate::expression::parser::parse;
 use crate::expression::tokenizer::tokenize;
 
-/// A calculator that evaluates expressions
+/// A calculator that evaluates expressions.
 ///
 /// # Examples
 ///
@@ -20,20 +20,20 @@ pub struct FinCalc {
     config: Config,
 }
 impl FinCalc {
-    /// Creates a calculator with the given configuration
+    /// Creates a calculator with the given configuration.
     pub fn new(config: Config) -> Self {
         Self { config }
     }
 
-    /// Evaluates an expression given as a string and returns the result
+    /// Evaluates an expression given as a string and returns the result.
     ///
     /// # Errors
     ///
-    /// - [`CalcError::DivByZero`]: The expression divides by zero or its result is infinite
-    /// - [`CalcError::Domain`]: The result is outside the representable number system
-    /// - [`CalcError::Overflow`]: The result or an intermediate value is outside the representable range
-    /// - [`CalcError::Tokenizer`]: A number is malformed or too long
-    /// - [`CalcError::Syntax`]: The expression has an invalid structure
+    /// - [`CalcError::DivByZero`]: The expression divides by zero or its result is infinite.
+    /// - [`CalcError::Domain`]: The result is outside the representable number system.
+    /// - [`CalcError::Overflow`]: The result or an intermediate value is outside the representable range.
+    /// - [`CalcError::Tokenizer`]: A number is malformed or too long.
+    /// - [`CalcError::Syntax`]: The expression has an invalid structure.
     ///
     /// # Examples
     ///
@@ -62,14 +62,14 @@ impl FinCalc {
 }
 
 
-/// Calculation settings for [`FinCalc`]
+/// Calculation settings for [`FinCalc`].
 #[derive(Debug)]
 pub struct Config {
 
-    /// Maximum number of digits to keep in the result, counting both the integer and fractional parts
+    /// Maximum number of digits to keep in the result, counting both the integer and fractional parts.
     ///
-    /// Excess fractional digits are rounded, and the integer part is never shortened even if it exceeds the limit <br/>
-    /// If set to None, this limit is not applied <br/>
+    /// Excess fractional digits are rounded, and the integer part is never shortened even if it exceeds the limit. <br/>
+    /// If set to None, this limit is not applied. <br/>
     /// Default: Some(24)
     ///
     /// # Examples

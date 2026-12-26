@@ -1,4 +1,4 @@
-//! fincalc: Evaluates text expressions for financial calculations, avoiding floating-point errors
+//! fincalc: Evaluates text expressions for financial calculations, avoiding floating-point errors.
 #![warn(missing_docs)]
 
 mod engine;

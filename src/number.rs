@@ -3,7 +3,7 @@ use std::str::FromStr;
 use rust_decimal::Decimal;
 use crate::errors::{CalcError, ParseNumberError};
 
-/// A number that holds the result of a [`FinCalc`](crate::FinCalc) calculation
+/// A number that holds the result of a [`FinCalc`](crate::FinCalc) calculation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExactNum(Decimal);
 
@@ -14,17 +14,17 @@ impl ExactNum {
     /// = 1
     pub const ONE: Self = Self(Decimal::ONE);
 
-    /// Returns true if the number is 0, false otherwise
+    /// Returns true if the number is 0, false otherwise.
     pub fn is_zero(self) -> bool {
         self.0.is_zero()
     }
 
-    /// Returns true if the number is less than 0, false otherwise
+    /// Returns true if the number is less than 0, false otherwise.
     pub fn is_negative(self) -> bool {
         self.0.is_sign_negative() && !self.is_zero()
     }
 
-    /// Returns true if the number has no fractional part, false otherwise
+    /// Returns true if the number has no fractional part, false otherwise.
     pub fn is_integer(self) -> bool {
         self.0.fract().is_zero()
     }

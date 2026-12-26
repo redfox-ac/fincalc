@@ -2,21 +2,21 @@ use rust_decimal::{Decimal, RoundingStrategy};
 use rust_decimal::prelude::ToPrimitive;
 use super::ExactNum;
 
-/// Rounding method used by [`ExactNum::round`]
+/// Rounding method used by [`ExactNum::round`].
 #[derive(Debug)]
 pub enum Rounding {
-    /// Banker's rounding
+    /// Banker's rounding.
     HalfEven,
-    /// Round half away from zero
+    /// Round half away from zero.
     HalfUp,
-    /// Round down, toward zero
+    /// Round down, toward zero.
     Down,
-    /// Round up, away from zero
+    /// Round up, away from zero.
     Up,
 }
 
 impl ExactNum {
-    /// Rounds to `dp` digits after the decimal point using the given method
+    /// Rounds to `dp` digits after the decimal point using the given method.
     ///
     /// # Examples
     ///
