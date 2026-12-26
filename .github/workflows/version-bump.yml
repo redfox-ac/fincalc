@@ -1,0 +1,41 @@
+name: Version bump
+
+on:
+  push:
+    branches: [version-bump]
+
+permissions:
+  contents: read
+
+concurrency: version-bump
+
+jobs:
+  update-main:
+    runs-on: ubuntu-latest
+    environment: version-bump
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ssh-key: ${{ secrets.README_DEPLOY_KEY }}
+      - name: Check that only README.md and the version changed
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::The version-bump branch is not based on the latest main"
+            exit 1
+          fi
+          changed=$(git diff --name-only --no-renames origin/main HEAD -- . ':(exclude)README.md' ':(exclude)Cargo.toml' ':(exclude)Cargo.lock')
+          if [ -n "$changed" ]; then
+            echo "::error::Only README.md and the version can be changed without a pull request"
+            echo "$changed"
+            exit 1
+          fi
+          others=$(git diff -U0 --no-renames origin/main HEAD -- Cargo.toml Cargo.lock | sed -E '/^(diff|index|@@|--- |\+\+\+ )/d; /^[-+]version = "[^"]*"$/d')
+          if [ -n "$others" ]; then
+            echo "::error::Only the version can be changed in Cargo.toml and Cargo.lock"
+            echo "$others"
+            exit 1
+          fi
+      - name: Update main
+        run: git push origin HEAD:refs/heads/main
