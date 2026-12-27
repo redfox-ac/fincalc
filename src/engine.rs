@@ -3,6 +3,8 @@ use crate::expression::evaluator::compute;
 use crate::number::ExactNum;
 use crate::expression::parser::parse;
 use crate::expression::tokenizer::tokenize;
+use crate::finance::Tvm;
+use crate::PaymentTiming;
 
 /// A calculator that evaluates expressions.
 ///
@@ -54,6 +56,199 @@ impl FinCalc {
         let number = compute(&parsed)?;
 
         self.apply_max_digits(number)
+    }
+
+    /// Calculates the present value (PV) based on the time value of money (TVM).
+    ///
+    /// Follows the cash flow sign convention of standard financial calculators. <br/>
+    /// Cash inflows are positive and cash outflows are negative, and the calculated PV follows the same convention.
+    ///
+    /// # Arguments
+    ///
+    /// - `tvm`: A [`Tvm`](crate::Tvm) struct with the financial variables needed for the calculation. `tvm.pv` is not used.
+    ///
+    /// # Errors
+    ///
+    /// - [`CalcError::DivByZero`]: The rate is -100% and the number of periods is not zero.
+    /// - [`CalcError::Domain`]: The rate is below -100% and the number of periods is not an integer.
+    /// - [`CalcError::Overflow`]: The result or an intermediate value is outside the representable range.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use fincalc::{rate, FinCalc, Tvm};
+    ///
+    /// let calc = FinCalc::default();
+    /// let tvm = Tvm {
+    ///     rate: rate!(5%),
+    ///     nper: "2".parse().unwrap(),
+    ///     fv: "-441".parse().unwrap(),
+    ///     ..Tvm::default()
+    /// };
+    ///
+    /// assert_eq!(calc.pv(&tvm).unwrap().to_string(), "400");
+    /// ```
+    pub fn pv(&self, tvm: &Tvm) -> Result<ExactNum, CalcError> {
+        if tvm.rate.is_zero() {
+            return self.apply_max_digits(tvm.pmt.mul(tvm.nper)?.add(tvm.fv)?.neg()?);
+        }
+
+        let factor = ExactNum::ONE.add(tvm.rate)?.pow(tvm.nper)?;
+        let discount_factor = ExactNum::ONE.sub(ExactNum::ONE.div(factor)?)?;
+
+        let pv_fv = tvm.fv.div(factor)?;
+
+        let base_annuity = tvm.pmt.mul(discount_factor)?.div(tvm.rate)?;
+        let pv_annuity = match tvm.timing {
+            PaymentTiming::End => base_annuity,
+            PaymentTiming::Beginning => base_annuity.mul(ExactNum::ONE.add(tvm.rate)?)?,
+        };
+
+        self.apply_max_digits(pv_fv.add(pv_annuity)?.neg()?)
+    }
+
+    /// Calculates the future value (FV) based on the time value of money (TVM).
+    ///
+    /// Follows the cash flow sign convention of standard financial calculators. <br/>
+    /// Cash inflows are positive and cash outflows are negative, and the calculated FV follows the same convention.
+    ///
+    /// # Arguments
+    ///
+    /// - `tvm`: A [`Tvm`](crate::Tvm) struct with the financial variables needed for the calculation. `tvm.fv` is not used.
+    ///
+    /// # Errors
+    ///
+    /// - [`CalcError::DivByZero`]: The rate is -100% and the number of periods is negative.
+    /// - [`CalcError::Domain`]: The rate is below -100% and the number of periods is not an integer.
+    /// - [`CalcError::Overflow`]: The result or an intermediate value is outside the representable range.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use fincalc::{rate, FinCalc, Tvm};
+    ///
+    /// let calc = FinCalc::default();
+    /// let tvm = Tvm {
+    ///     rate: rate!(5%),
+    ///     nper: "2".parse().unwrap(),
+    ///     pv: "400".parse().unwrap(),
+    ///     ..Tvm::default()
+    /// };
+    ///
+    /// assert_eq!(calc.fv(&tvm).unwrap().to_string(), "-441");
+    /// ```
+    pub fn fv(&self, tvm: &Tvm) -> Result<ExactNum, CalcError> {
+        if tvm.rate.is_zero() {
+            return self.apply_max_digits(tvm.pmt.mul(tvm.nper)?.add(tvm.pv)?.neg()?);
+        }
+
+        let factor = ExactNum::ONE.add(tvm.rate)?.pow(tvm.nper)?;
+        let compound_factor = factor.sub(ExactNum::ONE)?;
+
+        let fv_pv = tvm.pv.mul(factor)?;
+
+        let base_annuity = tvm.pmt.mul(compound_factor)?.div(tvm.rate)?;
+        let fv_annuity = match tvm.timing {
+            PaymentTiming::End => base_annuity,
+            PaymentTiming::Beginning => base_annuity.mul(ExactNum::ONE.add(tvm.rate)?)?,
+        };
+
+        self.apply_max_digits(fv_pv.add(fv_annuity)?.neg()?)
+    }
+
+    /// Calculates the regular payment per period (PMT) based on the time value of money (TVM).
+    ///
+    /// Follows the cash flow sign convention of standard financial calculators. <br/>
+    /// Cash inflows are positive and cash outflows are negative, and the calculated PMT has the sign of the cash flow needed to balance the given PV and FV.
+    ///
+    /// # Arguments
+    ///
+    /// - `tvm`: A [`Tvm`](crate::Tvm) struct with the financial variables needed for the calculation. `tvm.pmt` is not used.
+    ///
+    /// # Errors
+    ///
+    /// - [`CalcError::DivByZero`]: The number of periods is zero. At a rate of -100%, this also occurs if payments are made at the beginning of each period or the number of periods is negative.
+    /// - [`CalcError::Domain`]: The rate is below -100% and the number of periods is not an integer.
+    /// - [`CalcError::Overflow`]: The result or an intermediate value is outside the representable range.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use fincalc::{rate, FinCalc, Tvm};
+    ///
+    /// let calc = FinCalc::default();
+    /// let tvm = Tvm {
+    ///     rate: rate!(5%),
+    ///     nper: "2".parse().unwrap(),
+    ///     pv: "820".parse().unwrap(),
+    ///     ..Tvm::default()
+    /// };
+    ///
+    /// assert_eq!(calc.pmt(&tvm).unwrap().to_string(), "-441");
+    /// ```
+    pub fn pmt(&self, tvm: &Tvm) -> Result<ExactNum, CalcError> {
+        if tvm.rate.is_zero() {
+            return self.apply_max_digits(tvm.pv.add(tvm.fv)?.div(tvm.nper)?.neg()?);
+        }
+
+        let factor = ExactNum::ONE.add(tvm.rate)?.pow(tvm.nper)?;
+        let compound_factor = factor.sub(ExactNum::ONE)?;
+
+        let fv_pv = tvm.pv.mul(factor)?;
+
+        let base_pmt = fv_pv.add(tvm.fv)?.mul(tvm.rate)?.div(compound_factor)?;
+        let adjusted_pmt = match tvm.timing {
+            PaymentTiming::End => base_pmt,
+            PaymentTiming::Beginning => base_pmt.div(ExactNum::ONE.add(tvm.rate)?)?,
+        };
+
+        self.apply_max_digits(adjusted_pmt.neg()?)
+    }
+
+    /// Calculates the total number of compounding periods (N) based on the time value of money (TVM).
+    ///
+    /// Follows the cash flow sign convention of standard financial calculators. <br/>
+    /// Cash inflows are positive and cash outflows are negative, and the result is the number of periods needed to reach the FV with the given PV, PMT, and rate.
+    ///
+    /// # Arguments
+    ///
+    /// - `tvm`: A [`Tvm`](crate::Tvm) struct with the financial variables needed for the calculation. `tvm.nper` is not used.
+    ///
+    /// # Errors
+    ///
+    /// - [`CalcError::DivByZero`]: The number of periods is infinite, such as when the payment equals the interest. This also occurs if the rate and the payment are both zero, or if the rate is -100%.
+    /// - [`CalcError::Domain`]: The rate is below -100%, or the FV cannot be reached, such as when the payment is less than the interest.
+    /// - [`CalcError::Overflow`]: The result or an intermediate value is outside the representable range.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use fincalc::{rate, FinCalc, Tvm};
+    ///
+    /// let calc = FinCalc::default();
+    /// let tvm = Tvm {
+    ///     rate: rate!(5%),
+    ///     pv: "820".parse().unwrap(),
+    ///     pmt: "-441".parse().unwrap(),
+    ///     ..Tvm::default()
+    /// };
+    ///
+    /// assert_eq!(calc.nper(&tvm).unwrap().to_string(), "2");
+    /// ```
+    pub fn nper(&self, tvm: &Tvm) -> Result<ExactNum, CalcError> {
+        if tvm.rate.is_zero() {
+            return self.apply_max_digits(tvm.pv.add(tvm.fv)?.div(tvm.pmt)?.neg()?);
+        }
+
+        let adjusted_pmt = match tvm.timing {
+            PaymentTiming::End => tvm.pmt,
+            PaymentTiming::Beginning => tvm.pmt.mul(ExactNum::ONE.add(tvm.rate)?)?,
+        };
+
+        let num = adjusted_pmt.sub(tvm.fv.mul(tvm.rate)?)?;
+        let den = tvm.pv.mul(tvm.rate)?.add(adjusted_pmt)?;
+
+        self.apply_max_digits(num.div(den)?.ln()?.div(ExactNum::ONE.add(tvm.rate)?.ln()?)?)
     }
 }
 

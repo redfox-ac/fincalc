@@ -6,7 +6,9 @@ mod number;
 mod errors;
 mod expression;
 mod macros;
+mod finance;
 
 pub use engine::{Config, FinCalc};
+pub use finance::{PaymentTiming, Tvm};
 pub use errors::{CalcError, ParseNumberError, SyntaxError, TokenizerError};
 pub use number::{ExactNum, Rounding};

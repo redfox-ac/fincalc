@@ -1,5 +1,6 @@
 use super::*;
 use crate::errors::{SyntaxError, TokenizerError};
+use crate::number::Rounding;
 
 fn evaluate(src: &str) -> Result<ExactNum, CalcError> {
     FinCalc::new(Config::default()).evaluate(src)
@@ -236,4 +237,172 @@ fn calculator_is_reusable() {
     assert!(calculator.evaluate("1/0").is_err());
     assert_eq!(calculator.evaluate("1+1"), Ok("2".parse().unwrap()));
     assert_eq!(calculator.evaluate("1+1"), Ok("2".parse().unwrap()));
+}
+
+fn tvm(rate: &str, nper: &str, pv: &str, pmt: &str, fv: &str) -> Tvm {
+    let number = |src: &str| src.parse().unwrap();
+    Tvm {
+        rate: number(rate),
+        nper: number(nper),
+        pv: number(pv),
+        pmt: number(pmt),
+        fv: number(fv),
+        timing: PaymentTiming::End,
+    }
+}
+
+fn beginning(mut tvm: Tvm) -> Tvm {
+    tvm.timing = PaymentTiming::Beginning;
+    tvm
+}
+
+fn check_tvm(cases: &[(Result<ExactNum, CalcError>, &str)]) {
+    for (got, want) in cases {
+        assert_eq!(*got, Ok(want.parse().unwrap()), "want: {want}");
+    }
+}
+
+#[test]
+fn present_value() {
+    let calc = FinCalc::default();
+    check_tvm(&[
+        (calc.pv(&tvm("0.05", "12", "0", "100", "0")), "-886.325163644880953544586"),
+        (calc.pv(&beginning(tvm("0.05", "12", "0", "100", "0"))), "-930.641421827125001221815"),
+        (calc.pv(&tvm("0.05", "12", "0", "0", "1000")), "-556.837418177559523227707"),
+        (calc.pv(&tvm("0.05", "12", "0", "100", "1000")), "-1443.16258182244047677229"),
+    ]);
+}
+
+#[test]
+fn future_value() {
+    let calc = FinCalc::default();
+    check_tvm(&[
+        (calc.fv(&tvm("0.05", "12", "0", "100", "0")), "-1591.71265204425830078125"),
+        (calc.fv(&beginning(tvm("0.05", "12", "0", "100", "0"))), "-1671.29828464647121582031"),
+        (calc.fv(&tvm("0.05", "12", "1000", "0", "0")), "-1795.85632602212915039062"),
+        (calc.fv(&tvm("0.05", "12", "-1000", "100", "0")), "204.143673977870849609375"),
+    ]);
+}
+
+#[test]
+fn payment() {
+    let calc = FinCalc::default();
+    check_tvm(&[
+        (calc.pmt(&tvm("0.0035", "360", "300000000", "0", "0")), "-1467051.52114057858716543"),
+        (calc.pmt(&beginning(tvm("0.0035", "360", "300000000", "0", "0"))), "-1461934.74951726814864517"),
+        (calc.pmt(&tvm("0.05", "12", "0", "0", "1000")), "-62.8254100208153991016925"),
+    ]);
+}
+
+#[test]
+fn number_of_periods() {
+    let calc = FinCalc::default();
+    check_tvm(&[
+        (calc.nper(&tvm("0.05", "0", "1000", "-100", "0")), "14.2066990828904741303202"),
+        (calc.nper(&beginning(tvm("0.05", "0", "1000", "-100", "0"))), "13.2532278981380653398751"),
+        (calc.nper(&tvm("0.05", "0", "-1000", "0", "2000")), "14.2066990828904741303202"),
+        (calc.nper(&tvm("0.05", "0", "1000", "-70", "-1000")), "0"),
+    ]);
+}
+
+#[test]
+fn zero_rate() {
+    let calc = FinCalc::default();
+    check_tvm(&[
+        (calc.pv(&tvm("0", "12", "0", "100", "1000")), "-2200"),
+        (calc.fv(&tvm("0", "12", "1000", "100", "0")), "-2200"),
+        (calc.pmt(&tvm("0", "12", "1000", "0", "200")), "-100"),
+        (calc.nper(&tvm("0", "0", "1000", "-100", "200")), "12"),
+        (calc.pv(&beginning(tvm("0", "12", "0", "100", "1000"))), "-2200"),
+        (calc.pmt(&beginning(tvm("0", "12", "1000", "0", "200"))), "-100"),
+    ]);
+}
+
+#[test]
+fn negative_rate() {
+    let calc = FinCalc::default();
+    check_tvm(&[
+        (calc.pv(&tvm("-0.02", "12", "0", "100", "0")), "-1371.72606211688377237107"),
+        (calc.fv(&tvm("-0.02", "12", "0", "100", "0")), "-1076.41638132599983306752"),
+        (calc.pmt(&tvm("-0.02", "12", "1000", "0", "0")), "-72.9008529922347376769448"),
+    ]);
+}
+
+#[test]
+fn zero_negative_and_fractional_periods() {
+    let calc = FinCalc::default();
+    check_tvm(&[
+        (calc.pv(&tvm("0.05", "0", "0", "100", "1000")), "-1000"),
+        (calc.fv(&tvm("0.05", "0", "1000", "100", "0")), "-1000"),
+        (calc.pv(&tvm("0.05", "-3", "0", "100", "0")), "315.25"),
+        (calc.pv(&tvm("0.05", "2.5", "0", "100", "0")), "-229.659731612638223393407"),
+        (calc.fv(&tvm("0.05", "2.5", "0", "100", "0")), "-259.452643894091443500239"),
+        (calc.pmt(&tvm("0.05", "2.5", "1000", "0", "0")), "-435.42679118282562227621"),
+    ]);
+}
+
+#[test]
+fn tvm_functions_agree() {
+    let calc = FinCalc::default();
+    let round = |number: Result<ExactNum, CalcError>| number.unwrap().round(10, Rounding::HalfEven);
+
+    for timing in [PaymentTiming::End, PaymentTiming::Beginning] {
+        let mut tvm = Tvm { timing, ..tvm("0.0125", "48", "0", "-250", "-5000") };
+        let (nper, pmt, fv) = (tvm.nper, tvm.pmt, tvm.fv);
+        tvm.pv = calc.pv(&tvm).unwrap();
+
+        assert_eq!(round(calc.fv(&tvm)), fv);
+        assert_eq!(round(calc.pmt(&tvm)), pmt);
+        assert_eq!(round(calc.nper(&tvm)), nper);
+    }
+}
+
+#[test]
+fn max_digits_applies_to_tvm_functions() {
+    let calc = FinCalc::new(Config { max_digits: Some(6) });
+    check_tvm(&[
+        (calc.pv(&tvm("0.05", "12", "0", "100", "0")), "-886.325"),
+        (calc.fv(&tvm("0.05", "12", "0", "100", "0")), "-1591.71"),
+        (calc.pmt(&tvm("0.05", "12", "0", "0", "1000")), "-62.8254"),
+        (calc.nper(&tvm("0.05", "0", "1000", "-100", "0")), "14.2067"),
+        (calc.pv(&tvm("0", "3", "0", "33.33333333", "0")), "-100"),
+        (calc.fv(&tvm("0", "3", "0", "33.33333333", "0")), "-100"),
+        (calc.pmt(&tvm("0", "3", "100", "0", "0")), "-33.3333"),
+        (calc.nper(&tvm("0", "0", "100", "-3", "0")), "33.3333"),
+    ]);
+}
+
+#[test]
+fn payment_without_periods_is_div_by_zero() {
+    let calc = FinCalc::default();
+    for rate in ["0", "0.05"] {
+        assert_eq!(calc.pmt(&tvm(rate, "0", "1000", "0", "0")), Err(CalcError::DivByZero), "rate: {rate}");
+    }
+}
+
+#[test]
+fn number_of_periods_without_answer() {
+    let calc = FinCalc::default();
+    let cases = [
+        (tvm("0.01", "0", "1000", "-10", "0"), CalcError::DivByZero),
+        (beginning(tvm("0.25", "0", "1000", "-200", "0")), CalcError::DivByZero),
+        (tvm("0", "0", "1000", "0", "0"), CalcError::DivByZero),
+        (tvm("0.01", "0", "1000", "-5", "0"), CalcError::Domain),
+        (tvm("0.05", "0", "1000", "0", "2000"), CalcError::Domain),
+    ];
+    for (tvm, want) in cases {
+        assert_eq!(calc.nper(&tvm), Err(want), "rate: {}, pmt: {}", tvm.rate, tvm.pmt);
+    }
+}
+
+#[test]
+fn rate_of_minus_100_percent_or_less() {
+    let calc = FinCalc::default();
+    assert_eq!(calc.pv(&tvm("-1", "12", "0", "100", "0")), Err(CalcError::DivByZero));
+    assert_eq!(calc.nper(&tvm("-1", "0", "1000", "-100", "0")), Err(CalcError::DivByZero));
+
+    let tvm = tvm("-1.5", "0.5", "1000", "100", "1000");
+    assert_eq!(calc.pv(&tvm), Err(CalcError::Domain));
+    assert_eq!(calc.fv(&tvm), Err(CalcError::Domain));
+    assert_eq!(calc.pmt(&tvm), Err(CalcError::Domain));
 }
