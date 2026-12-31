@@ -2,7 +2,7 @@
 name = "fincalc"
 version = "0.1.1"
 edition = "2024"
-description = "Evaluates text expressions for financial calculations, avoiding floating-point errors"
+description = "A simple Rust library for accurate financial calculations, avoiding floating-point errors."
 license = "MIT"
 repository = "https://github.com/redfox-ac/fincalc"
 keywords = ["finance", "calculator", "expression", "decimal", "evaluator"]

@@ -1,6 +1,6 @@
 # fincalc
 
-> Evaluates text expressions for financial calculations, avoiding floating-point errors
+> A simple Rust library for accurate financial calculations, avoiding floating-point errors.
 
 It aims to meet the requirements of a financial calculator. <br>
 It also aims for ease of use by evaluating expressions written as strings.

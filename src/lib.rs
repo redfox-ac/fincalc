@@ -1,4 +1,4 @@
-//! fincalc: Evaluates text expressions for financial calculations, avoiding floating-point errors.
+//! fincalc: A simple Rust library for accurate financial calculations, avoiding floating-point errors.
 #![warn(missing_docs)]
 
 mod engine;
