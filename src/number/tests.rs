@@ -55,6 +55,50 @@ fn negative_zero_is_not_negative() {
 }
 
 #[test]
+fn is_positive() {
+    assert!(n("0.01").is_positive());
+    assert!(!n("0").is_positive());
+    assert!(!n("-1").is_positive());
+}
+
+#[test]
+fn sign() {
+    let cases = [
+        ("-79228162514264337593543950335", Sign::Negative),
+        ("-0.0000000000000000000000000001", Sign::Negative),
+        ("0", Sign::Zero),
+        ("0.00", Sign::Zero),
+        ("-0.00", Sign::Zero),
+        ("0.0000000000000000000000000001", Sign::Positive),
+        ("79228162514264337593543950335", Sign::Positive),
+    ];
+    for (input, want) in cases {
+        assert_eq!(n(input).sign(), want, "input: {input:?}");
+    }
+    assert_eq!(ExactNum::ZERO.neg().unwrap().sign(), Sign::Zero);
+}
+
+#[test]
+fn sign_of_product() {
+    let cases = [
+        ("-2", "-3", Sign::Positive),
+        ("-2", "0", Sign::Zero),
+        ("-2", "3", Sign::Negative),
+        ("0", "-3", Sign::Zero),
+        ("0", "0", Sign::Zero),
+        ("0", "3", Sign::Zero),
+        ("2", "-3", Sign::Negative),
+        ("2", "0", Sign::Zero),
+        ("2", "3", Sign::Positive),
+    ];
+    for (left, right, want) in cases {
+        let (left, right) = (n(left), n(right));
+        assert_eq!(left.sign() * right.sign(), want, "{left} * {right}");
+        assert_eq!(left.mul(right).unwrap().sign(), want, "{left} * {right}");
+    }
+}
+
+#[test]
 fn is_integer() {
     assert!(n("2.0").is_integer());
     assert!(!n("2.5").is_integer());

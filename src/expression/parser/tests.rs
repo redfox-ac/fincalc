@@ -1,5 +1,5 @@
 use super::*;
-use crate::tokenizer::tokenize;
+use crate::expression::tokenizer::tokenize;
 
 fn show_with_parentheses(steps: &[Step]) -> String {
     let mut stack: Vec<String> = Vec::new();
@@ -34,8 +34,8 @@ fn show_with_parentheses(steps: &[Step]) -> String {
 }
 
 fn parsed(src: &str) -> Result<String, SyntaxError> {
-    let tokens = tokenize(src).unwrap();
-    parse(&tokens).map(|steps| show_with_parentheses(&steps))
+    let tokens = tokenize(src).map(|item| Ok(item.unwrap()));
+    parse(tokens).map(|steps| show_with_parentheses(&steps))
 }
 
 fn check(cases: &[(&str, &str)]) {
@@ -44,9 +44,9 @@ fn check(cases: &[(&str, &str)]) {
     }
 }
 
-fn check_error(sources: &[&str], want: SyntaxError) {
-    for src in sources {
-        assert_eq!(parsed(src), Err(want), "input: {src:?}");
+fn check_unexpected_token(cases: &[(&str, usize)]) {
+    for &(src, pos) in cases {
+        assert_eq!(parsed(src), Err(SyntaxError::UnexpectedToken { pos }), "input: {src:?}");
     }
 }
 
@@ -160,25 +160,53 @@ fn parentheses() {
 
 #[test]
 fn unexpected_end() {
-    check_error(&["", "1+", "-", "(", "(1+", "ln", "ln("], SyntaxError::UnexpectedEnd);
+    for src in ["", "1+", "-", "(", "(1+", "ln", "ln("] {
+        assert_eq!(parsed(src), Err(SyntaxError::UnexpectedEnd), "input: {src:?}");
+    }
 }
 
 #[test]
 fn unclosed_paren() {
-    check_error(&["(1", "(1+2", "((1)", "2*(3+4", "ln(2"], SyntaxError::UnclosedParen);
+    let cases = [("(1", 0), ("(1+2", 0), ("((1)", 0), ("(1+(2)", 0), ("((1", 1), ("2*(3+4", 2), ("ln(2", 2), ("(1)+(2", 4)];
+    for (src, pos) in cases {
+        assert_eq!(parsed(src), Err(SyntaxError::UnclosedParen { pos }), "input: {src:?}");
+    }
 }
 
 #[test]
 fn unexpected_token_at_start_of_value() {
-    check_error(&["*3", "1+*2", "()", ")", "ln()", "ln*2"], SyntaxError::UnexpectedToken);
+    check_unexpected_token(&[("*3", 0), ("1+*2", 2), ("()", 1), (")", 0), ("ln()", 3), ("ln*2", 2)]);
 }
 
 #[test]
 fn leftover_tokens() {
-    check_error(&["1 2", "1)", "(1)2", "(1 2)", "2(3)", "2ln(3)", "(2)ln 3", "ln 2)"], SyntaxError::UnexpectedToken);
+    check_unexpected_token(&[
+        ("1 2", 2),
+        ("1)", 1),
+        ("(1)2", 3),
+        ("(1 2)", 3),
+        ("2(3)", 1),
+        ("2ln(3)", 1),
+        ("(2)ln 3", 3),
+        ("ln 2)", 4),
+    ]);
 }
 
 #[test]
 fn unknown_symbols_and_names() {
-    check_error(&["1 $ 2", "(1 $ 2)", "$", "abc(3)", "LN(3)", "lnsqrt 4"], SyntaxError::UnexpectedToken);
+    check_unexpected_token(&[
+        ("1 $ 2", 2),
+        ("(1 $ 2)", 3),
+        ("$", 0),
+        ("abc(3)", 0),
+        ("1+abc(3)", 2),
+        ("LN(3)", 0),
+        ("lnsqrt 4", 0),
+    ]);
+}
+
+#[test]
+fn pos_counts_bytes_not_chars() {
+    check_unexpected_token(&[("1\u{3000}2", 4), ("\u{3000}×", 3)]);
+    assert_eq!(parsed("\u{3000}(1"), Err(SyntaxError::UnclosedParen { pos: 3 }));
 }
