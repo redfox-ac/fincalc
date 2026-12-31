@@ -52,8 +52,8 @@ impl FinCalc {
     pub fn evaluate(&self, expression: impl AsRef<str>) -> Result<ExactNum, CalcError> {
         let expression = expression.as_ref();
 
-        let tokens = tokenize(expression)?;
-        let parsed = parse(&tokens)?;
+        let tokens = tokenize(expression).map(|t| t.map_err(CalcError::from));
+        let parsed = parse(tokens)?;
         let number = compute(&parsed)?;
 
         self.apply_max_digits(number)

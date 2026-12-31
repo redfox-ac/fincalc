@@ -34,8 +34,8 @@ fn show_with_parentheses(steps: &[Step]) -> String {
 }
 
 fn parsed(src: &str) -> Result<String, SyntaxError> {
-    let tokens = tokenize(src).unwrap();
-    parse(&tokens).map(|steps| show_with_parentheses(&steps))
+    let tokens = tokenize(src).map(|item| Ok(item.unwrap()));
+    parse(tokens).map(|steps| show_with_parentheses(&steps))
 }
 
 fn check(cases: &[(&str, &str)]) {

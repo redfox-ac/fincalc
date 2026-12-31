@@ -6,12 +6,13 @@ use crate::expression::operations::{Assoc, Op, Prec, UnaryOp};
 
 enum Pending { LParen, Step(Step) }
 
-pub(crate) fn parse(tokens: &[Token]) -> Result<Vec<Step>, SyntaxError> {
+pub(crate) fn parse<'a, E: From<SyntaxError>>(tokens: impl Iterator<Item = Result<(usize, Token<'a>), E>>) -> Result<Vec<Step>, E> {
     let mut steps = Vec::new();
     let mut pending = Vec::new();
     let mut expects_value = true;
 
-    for &token in tokens {
+    for item in tokens {
+        let (_, token) = item?;
         match (expects_value, token) {
             (true, Token::Num(num)) => {
                 expects_value = false;
@@ -41,16 +42,16 @@ pub(crate) fn parse(tokens: &[Token]) -> Result<Vec<Step>, SyntaxError> {
                 }
                 pending.push(Pending::Step(Binary(op)));
             },
-            _ => return Err(SyntaxError::UnexpectedToken),
+            _ => return Err(SyntaxError::UnexpectedToken.into()),
         }
     }
 
     if expects_value {
-        return Err(SyntaxError::UnexpectedEnd);
+        return Err(SyntaxError::UnexpectedEnd.into());
     }
 
     while let Some(top) = pending.pop() {
-        let Pending::Step(step) = top else { return Err(SyntaxError::UnclosedParen) };
+        let Pending::Step(step) = top else { return Err(SyntaxError::UnclosedParen.into()) };
         steps.push(step);
     }
     Ok(steps)

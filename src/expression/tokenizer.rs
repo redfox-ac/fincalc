@@ -1,4 +1,4 @@
-use std::iter::Peekable;
+use std::iter::{from_fn, Peekable};
 use std::range::Range;
 use std::str::CharIndices;
 use crate::errors::TokenizerError;
@@ -12,38 +12,38 @@ pub(crate) enum Token<'a> {
     RParen,
 }
 
-pub(crate) fn tokenize(src: &str) -> Result<Vec<Token<'_>>, TokenizerError> {
-    let mut tokens = Vec::new();
+pub(crate) fn tokenize(src: &str) -> impl Iterator<Item=Result<(usize, Token<'_>), TokenizerError>> {
     let mut chars = src.char_indices().peekable();
 
-    while let Some(&(pos, chr)) = chars.peek() {
+    from_fn(move || {
+        while chars.next_if(|(_, c)| c.is_whitespace()).is_some() {}
+        let &(pos, chr) = chars.peek()?;
+
         let num_checker = |c: char| c.is_ascii_digit() || c == '.';
         let sym_checker = |c: char| c.is_ascii_alphabetic();
 
         if num_checker(chr) {
             let range = split(&mut chars, pos, num_checker);
-            let num = src[range].parse().map_err(|_| TokenizerError::InvalidNumber { pos })?;
-            tokens.push(Token::Num(num));
+            let num = src[range].parse()
+                .map_err(|_| TokenizerError::InvalidNumber { pos }).map(|num| (pos, Token::Num(num)));
+            Some(num)
         }
         else if sym_checker(chr) {
             let range = split(&mut chars, pos, sym_checker);
             let sym = &src[range];
-            tokens.push(Token::Sym(sym));
+            Some(Ok((pos, Token::Sym(sym))))
         }
         else {
             chars.next();
-            tokens.push(
+            Some(Ok((pos,
                 match chr {
-                    c if c.is_whitespace() => continue,
                     '(' => Token::LParen,
                     ')' => Token::RParen,
                     _ => Token::Sym(&src[pos..pos + chr.len_utf8()]),
                 }
-            );
+            )))
         }
-    }
-
-    Ok(tokens)
+    })
 }
 
 fn split<F: Fn(char) -> bool>(chars: &mut Peekable<CharIndices>, begin: usize, f: F) -> Range<usize> {
