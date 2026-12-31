@@ -194,8 +194,8 @@ fn tokenizer_errors() {
 #[test]
 fn syntax_errors() {
     check_error(&["", "1+"], CalcError::Syntax(SyntaxError::UnexpectedEnd));
-    check_error(&["(1+2"], CalcError::Syntax(SyntaxError::UnclosedParen));
-    check_error(&["1 2", "1 $ 2"], CalcError::Syntax(SyntaxError::UnexpectedToken));
+    check_error(&["(1+2"], CalcError::Syntax(SyntaxError::UnclosedParen { pos: 0 }));
+    check_error(&["1 2", "1 $ 2"], CalcError::Syntax(SyntaxError::UnexpectedToken { pos: 2 }));
 }
 
 #[test]
@@ -216,15 +216,21 @@ fn earlier_stage_error_comes_first() {
 }
 
 #[test]
+fn error_closest_to_start_comes_first() {
+    check_error(&["1 2+3..4"], CalcError::Syntax(SyntaxError::UnexpectedToken { pos: 2 }));
+    check_error(&["1..2+3 4"], CalcError::Tokenizer(TokenizerError::InvalidNumber { pos: 0 }));
+}
+
+#[test]
 fn error_messages() {
     let cases = [
         ("2^100", "result out of range"),
         ("1/0", "division by zero"),
         ("(-4)^0.5", "input outside the function's domain"),
         ("1..2", "invalid number at 0"),
-        ("1 2", "unexpected token"),
+        ("1 2", "unexpected token at 2"),
         ("1+", "unexpected end of expression"),
-        ("(1", "unclosed parenthesis"),
+        ("(1", "unclosed parenthesis at 0"),
     ];
     for (src, want) in cases {
         assert_eq!(evaluate(src).unwrap_err().to_string(), want, "input: {src:?}");

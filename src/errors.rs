@@ -53,7 +53,7 @@ pub enum TokenizerError {
     /// An invalid number token.
     InvalidNumber {
         /// Byte position where the invalid number starts.
-        pos: usize
+        pos: usize,
     },
 }
 
@@ -85,19 +85,25 @@ impl Error for ParseNumberError {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SyntaxError {
     /// A token that is not allowed at its position or cannot be interpreted.
-    UnexpectedToken,
+    UnexpectedToken {
+        /// Byte position of the token that is not allowed at its position or cannot be interpreted.
+        pos: usize,
+    },
     /// The expression ended in the middle of parsing.
     UnexpectedEnd,
     /// A parenthesis is not closed.
-    UnclosedParen,
+    UnclosedParen {
+        /// Byte position where the unclosed parenthesis starts.
+        pos: usize,
+    },
 }
 
 impl fmt::Display for SyntaxError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnexpectedToken => write!(f, "unexpected token"),
+            Self::UnexpectedToken { pos } => write!(f, "unexpected token at {pos}"),
             Self::UnexpectedEnd => write!(f, "unexpected end of expression"),
-            Self::UnclosedParen => write!(f, "unclosed parenthesis"),
+            Self::UnclosedParen { pos } => write!(f, "unclosed parenthesis at {pos}"),
         }
     }
 }
