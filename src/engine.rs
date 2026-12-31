@@ -3,8 +3,9 @@ use crate::expression::evaluator::compute;
 use crate::number::ExactNum;
 use crate::expression::parser::parse;
 use crate::expression::tokenizer::tokenize;
-use crate::finance::Tvm;
+use crate::finance::{CashFlow, Tvm};
 use crate::PaymentTiming;
+use crate::solver::{solve_rate, EPSILON};
 
 /// A calculator that evaluates expressions.
 ///
@@ -249,6 +250,74 @@ impl FinCalc {
         let den = tvm.pv.mul(tvm.rate)?.add(adjusted_pmt)?;
 
         self.apply_max_digits(num.div(den)?.ln()?.div(ExactNum::ONE.add(tvm.rate)?.ln()?)?)
+    }
+
+    /// Calculates the interest rate per period (r) based on the time value of money (TVM).
+    ///
+    /// Follows the cash flow sign convention of standard financial calculators. <br/>
+    /// Cash inflows are positive and cash outflows are negative, and the result is the interest rate needed to reach the FV with the given PV, PMT, and N. <br/>
+    /// If there are multiple rates, the one closest to 0 is returned.
+    ///
+    /// The rate is calculated using the bisection method and Newton's method. <br/>
+    /// Because the calculation is numerical, some error may occur.
+    ///
+    /// # Arguments
+    ///
+    /// - `tvm`: A [`Tvm`](crate::Tvm) struct with the financial variables needed for the calculation. `tvm.rate` is not used.
+    ///
+    /// # Errors
+    ///
+    /// - [`CalcError::Domain`]: No interest rate per period satisfies the given TVM arguments.
+    /// - [`CalcError::Overflow`]: The result or an intermediate value is outside the representable range.
+    /// - [`CalcError::NoConvergence`]: The numerical calculation could not find a solution.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use fincalc::{FinCalc, Tvm};
+    ///
+    /// let calc = FinCalc::default();
+    /// let tvm = Tvm {
+    ///     nper: "2".parse().unwrap(),
+    ///     pv: "400".parse().unwrap(),
+    ///     fv: "-441".parse().unwrap(),
+    ///     ..Tvm::default()
+    /// };
+    ///
+    /// assert_eq!(calc.rate(&tvm).unwrap().to_string(), "0.05");
+    /// ```
+    pub fn rate(&self, tvm: &Tvm) -> Result<ExactNum, CalcError> {
+        if tvm.pmt.mul(tvm.nper)?.add(tvm.pv)?.add(tvm.fv)?.is_zero() {
+            return Ok(ExactNum::ZERO);
+        }
+
+        let mut cf = match tvm.timing {
+            PaymentTiming::End => vec![
+                CashFlow { cf: tvm.pv, t: ExactNum::ZERO },
+                CashFlow { cf: tvm.pmt.sub(tvm.pv)?, t: ExactNum::ONE },
+                CashFlow { cf: tvm.fv, t: tvm.nper },
+                CashFlow { cf: tvm.pmt.add(tvm.fv)?.neg()?, t: tvm.nper.add(ExactNum::ONE)? },
+            ],
+            PaymentTiming::Beginning => vec![
+                CashFlow { cf: tvm.pv.add(tvm.pmt)?, t: ExactNum::ZERO },
+                CashFlow { cf: tvm.pv.neg()?, t: ExactNum::ONE },
+                CashFlow { cf: tvm.fv.sub(tvm.pmt)?, t: tvm.nper },
+                CashFlow { cf: tvm.fv.neg()?, t: tvm.nper.add(ExactNum::ONE)? },
+            ],
+        };
+        cf.sort_by_key(|f| f.t);
+
+        let two = ExactNum::ONE.add(ExactNum::ONE)?;
+        let three = two.add(ExactNum::ONE)?;
+        let moment = |n: ExactNum| cf.iter().try_fold(ExactNum::ZERO, |acc, f| f.t.pow(n)?.mul(f.cf)?.add(acc));
+        if let (Ok(first), Ok(second), Ok(third)) = (moment(ExactNum::ONE), moment(two), moment(three)) && let Ok(near) = first.div(second.div(two)?) && let Ok(cube) = near.pow(three) && (EPSILON.neg()?..=*EPSILON).contains(&cube) {
+            let ratio = third.div(three.mul(second)?)?;
+            let correction = near.mul(near)?.mul(ExactNum::ONE.div(two)?.add(ratio)?)?;
+            return self.apply_max_digits(near.add(correction)?);
+        }
+
+        let rate = solve_rate(&cf)?.into_iter().filter(|rate| !rate.is_zero()).min_by_key(|rate| rate.neg().ok().max(Some(*rate))).ok_or(CalcError::Domain)?;
+        self.apply_max_digits(rate)
     }
 }
 

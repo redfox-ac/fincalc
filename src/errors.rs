@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-/// An error that occurs when evaluating an expression with [`FinCalc::evaluate`](crate::FinCalc::evaluate).
+/// An error that occurs when evaluating an expression with [`FinCalc::evaluate`](crate::FinCalc::evaluate) or using the TVM calculation functions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CalcError {
     /// The expression divides by zero or its result is infinite (`1/0`, `ln(0)`).
@@ -10,6 +10,8 @@ pub enum CalcError {
     Domain,
     /// The result or an intermediate value is outside the representable range (`2^100`, `2^-100`).
     Overflow,
+    /// The numerical calculation could not find a solution.
+    NoConvergence,
     /// A number is malformed or too long (`1..2`).
     Tokenizer(TokenizerError),
     /// The expression has an invalid structure (`1+`).
@@ -35,6 +37,7 @@ impl fmt::Display for CalcError {
             Self::Overflow => write!(f, "result out of range"),
             Self::DivByZero => write!(f, "division by zero"),
             Self::Domain => write!(f, "input outside the function's domain"),
+            Self::NoConvergence => write!(f, "cannot converge"),
             Self::Tokenizer(e) => write!(f, "{e}"),
             Self::Syntax(e) => write!(f, "{e}"),
         }

@@ -1,7 +1,7 @@
 use crate::ExactNum;
 
 /// Represents when the PMT is paid in time value of money (TVM) calculations.
-#[derive(Default, Debug)]
+#[derive(Default, Debug, PartialEq)]
 pub enum PaymentTiming {
     /// The PMT occurs at the end of each period. (Default)
     #[default]
@@ -61,4 +61,10 @@ impl Default for Tvm {
             timing: PaymentTiming::default(),
         }
     }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct CashFlow {
+    pub cf: ExactNum,
+    pub t: ExactNum,
 }

@@ -7,6 +7,7 @@ mod errors;
 mod expression;
 mod macros;
 mod finance;
+mod solver;
 
 pub use engine::{Config, FinCalc};
 pub use finance::{PaymentTiming, Tvm};
