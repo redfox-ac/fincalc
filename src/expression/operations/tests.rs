@@ -149,6 +149,43 @@ fn negate() {
 }
 
 #[test]
+fn absolute_value() {
+    let cases = [
+        ("3", "3"),
+        ("-3", "3"),
+        ("-0.5", "0.5"),
+        ("0", "0"),
+        ("-0.0000000000000000000000000001", "0.0000000000000000000000000001"),
+        ("-79228162514264337593543950335", "79228162514264337593543950335"),
+    ];
+    for (input, want) in cases {
+        assert_eq!(UnaryOp::Abs.apply(n(input)), Ok(n(want)), "|{input}|");
+    }
+}
+
+#[test]
+fn common_logarithm() {
+    let cases = [
+        ("2", "0.3010299956639811952137388947"),
+        ("0.5", "-0.3010299956639811952137388947"),
+        ("12345", "4.0914910942679510818489967651"),
+        ("79228162514264337593543950335", "28.898879583742194740518933894"),
+    ];
+    for (input, want) in cases {
+        assert_close(UnaryOp::Log.apply(n(input)), want, &format!("log {input}"));
+    }
+}
+
+#[test]
+fn common_logarithm_of_power_of_ten_is_exact() {
+    for exponent in -28..=28 {
+        let exponent = n(&exponent.to_string());
+        let power = Op::Pow.apply(n("10"), exponent).unwrap();
+        assert_eq!(UnaryOp::Log.apply(power), Ok(exponent), "log {power}");
+    }
+}
+
+#[test]
 fn natural_logarithm() {
     let cases = [
         ("1", "0"),
@@ -198,10 +235,11 @@ fn square_root_of_negative_zero() {
 }
 
 #[test]
-fn natural_logarithm_of_zero() {
+fn logarithms_of_zero() {
     let zero = n("0");
     for input in [zero, zero.neg().unwrap()] {
         assert_eq!(UnaryOp::Ln.apply(input), Err(CalcError::DivByZero));
+        assert_eq!(UnaryOp::Log.apply(input), Err(CalcError::DivByZero));
     }
 }
 
@@ -209,6 +247,7 @@ fn natural_logarithm_of_zero() {
 fn functions_of_negative_number_are_domain_errors() {
     for input in ["-1", "-0.0000000000000000000000000001"] {
         assert_eq!(UnaryOp::Ln.apply(n(input)), Err(CalcError::Domain), "ln {input}");
+        assert_eq!(UnaryOp::Log.apply(n(input)), Err(CalcError::Domain), "log {input}");
         assert_eq!(UnaryOp::Sqrt.apply(n(input)), Err(CalcError::Domain), "sqrt {input}");
     }
 }
@@ -279,7 +318,9 @@ fn percent() {
 
 #[test]
 fn only_named_operators_are_functions() {
+    assert!(UnaryOp::Abs.is_function());
     assert!(UnaryOp::Ln.is_function());
+    assert!(UnaryOp::Log.is_function());
     assert!(UnaryOp::Sqrt.is_function());
     assert!(!UnaryOp::Neg.is_function());
     assert!(!UnaryOp::Factorial.is_function());
@@ -288,7 +329,7 @@ fn only_named_operators_are_functions() {
 
 #[test]
 fn only_postfix_operators_are_not_prefix() {
-    for op in [UnaryOp::Neg, UnaryOp::Ln, UnaryOp::Sqrt] {
+    for op in [UnaryOp::Neg, UnaryOp::Abs, UnaryOp::Ln, UnaryOp::Log, UnaryOp::Sqrt] {
         assert!(op.is_prefix(), "{op:?}");
     }
     for op in [UnaryOp::Factorial, UnaryOp::Percent] {
@@ -301,7 +342,9 @@ fn precedence_order() {
     assert_eq!(Op::Add.prec(), Op::Sub.prec());
     assert_eq!(Op::Mul.prec(), Op::Div.prec());
 
+    assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Abs.prec());
     assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Ln.prec());
+    assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Log.prec());
     assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Sqrt.prec());
     assert_eq!(UnaryOp::Factorial.prec(), UnaryOp::Percent.prec());
 

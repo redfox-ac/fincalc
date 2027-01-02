@@ -10,7 +10,9 @@ fn show_with_parentheses(steps: &[Step]) -> String {
                 let operand = stack.pop().unwrap();
                 match op {
                     UnaryOp::Neg => format!("(-{operand})"),
+                    UnaryOp::Abs => format!("(abs {operand})"),
                     UnaryOp::Ln => format!("(ln {operand})"),
+                    UnaryOp::Log => format!("(log {operand})"),
                     UnaryOp::Sqrt => format!("(sqrt {operand})"),
                     UnaryOp::Factorial => format!("({operand}!)"),
                     UnaryOp::Percent => format!("({operand}%)"),
@@ -142,12 +144,22 @@ fn functions() {
         ("2^ln(3)", "(2 ^ (ln 3))"),
         ("ln -2", "(ln (-2))"),
         ("-ln 2", "(-(ln 2))"),
+        ("log 2", "(log 2)"),
+        ("log(2)", "(log 2)"),
+        ("abs -2", "(abs (-2))"),
+        ("abs(1-2)", "(abs (1 - 2))"),
+        ("log abs -2", "(log (abs (-2)))"),
     ]);
 }
 
 #[test]
 fn power_binds_before_function_without_parentheses() {
-    check(&[("ln 2^2", "(ln (2 ^ 2))"), ("sqrt ln 2^2", "(sqrt (ln (2 ^ 2)))")]);
+    check(&[
+        ("ln 2^2", "(ln (2 ^ 2))"),
+        ("sqrt ln 2^2", "(sqrt (ln (2 ^ 2)))"),
+        ("log 2^2", "(log (2 ^ 2))"),
+        ("abs -2^3", "(abs (-(2 ^ 3)))"),
+    ]);
 }
 
 #[test]
@@ -158,6 +170,8 @@ fn function_with_parentheses_binds_before_power() {
         ("ln(ln(2))^2", "((ln (ln 2)) ^ 2)"),
         ("sqrt ln(2)^2", "(sqrt ((ln 2) ^ 2))"),
         ("2^ln(3)^2", "(2 ^ ((ln 3) ^ 2))"),
+        ("log(2)^2", "((log 2) ^ 2)"),
+        ("abs(2)^2", "((abs 2) ^ 2)"),
     ]);
 }
 
@@ -208,6 +222,61 @@ fn function_with_parentheses_binds_before_postfix_operator() {
         ("ln(50)%", "((ln 50)%)"),
         ("-sqrt(9)!", "(-((sqrt 9)!))"),
         ("2*sqrt(9)!", "(2 * ((sqrt 9)!))"),
+        ("log(3)!", "((log 3)!)"),
+        ("log(3)%", "((log 3)%)"),
+        ("abs(-3)!", "((abs (-3))!)"),
+        ("abs(-3)%", "((abs (-3))%)"),
+    ]);
+}
+
+#[test]
+fn bars() {
+    check(&[
+        ("|3|", "(abs 3)"),
+        ("|-3|", "(abs (-3))"),
+        ("|1-2|", "(abs (1 - 2))"),
+        ("2*|3|", "(2 * (abs 3))"),
+        ("|3|*2", "((abs 3) * 2)"),
+        ("-|3|", "(-(abs 3))"),
+        ("|1|-|2|", "((abs 1) - (abs 2))"),
+    ]);
+}
+
+#[test]
+fn nested_bars_and_parentheses() {
+    check(&[
+        ("||1||", "(abs (abs 1))"),
+        ("||1|-2|", "(abs ((abs 1) - 2))"),
+        ("|1-|2||", "(abs (1 - (abs 2)))"),
+        ("|2*|3||", "(abs (2 * (abs 3)))"),
+        ("|(1-2)|", "(abs (1 - 2))"),
+        ("(|1-2|)", "(abs (1 - 2))"),
+        ("|(1-2)*3|", "(abs ((1 - 2) * 3))"),
+    ]);
+}
+
+#[test]
+fn bars_bind_before_power_and_postfix_operators() {
+    check(&[
+        ("|2|^3", "((abs 2) ^ 3)"),
+        ("2^|3|", "(2 ^ (abs 3))"),
+        ("-|2|^3", "(-((abs 2) ^ 3))"),
+        ("|3|!", "((abs 3)!)"),
+        ("|3|%", "((abs 3)%)"),
+        ("|3!|", "(abs (3!))"),
+    ]);
+}
+
+#[test]
+fn bars_bind_before_function() {
+    check(&[
+        ("ln|2|", "(ln (abs 2))"),
+        ("log|2|", "(log (abs 2))"),
+        ("sqrt|2|", "(sqrt (abs 2))"),
+        ("abs|2|", "(abs (abs 2))"),
+        ("ln|2|^3", "((ln (abs 2)) ^ 3)"),
+        ("ln(|2|)", "(ln (abs 2))"),
+        ("sqrt ln|2|", "(sqrt (ln (abs 2)))"),
     ]);
 }
 
@@ -232,14 +301,14 @@ fn parentheses() {
 
 #[test]
 fn unexpected_end() {
-    for src in ["", "1+", "-", "(", "(1+", "ln", "ln(", "pi-", "3!+", "5%*"] {
+    for src in ["", "1+", "-", "(", "(1+", "ln", "ln(", "pi-", "3!+", "5%*", "log", "abs(", "|", "||", "|1-", "abs||"] {
         assert_eq!(parsed(src), Err(SyntaxError::UnexpectedEnd), "input: {src:?}");
     }
 }
 
 #[test]
 fn unclosed_paren() {
-    let cases = [("(1", 0), ("(1+2", 0), ("((1)", 0), ("(1+(2)", 0), ("((1", 1), ("2*(3+4", 2), ("ln(2", 2), ("(1)+(2", 4), ("(pi", 0), ("(3!", 0), ("2*(5%", 2)];
+    let cases = [("(1", 0), ("(1+2", 0), ("((1)", 0), ("(1+(2)", 0), ("((1", 1), ("2*(3+4", 2), ("ln(2", 2), ("(1)+(2", 4), ("(pi", 0), ("(3!", 0), ("2*(5%", 2), ("|1", 0), ("||1", 1), ("||1|", 0), ("(|1|", 0), ("|(1)", 0), ("2*|3", 2)];
     for (src, pos) in cases {
         assert_eq!(parsed(src), Err(SyntaxError::UnclosedParen { pos }), "input: {src:?}");
     }
@@ -247,7 +316,7 @@ fn unclosed_paren() {
 
 #[test]
 fn unexpected_token_at_start_of_value() {
-    check_unexpected_token(&[("*3", 0), ("1+*2", 2), ("()", 1), (")", 0), ("ln()", 3), ("ln*2", 2), ("!3", 0), ("%5", 0), ("1+%", 2), ("(!", 1), ("-!", 1), ("ln %", 3)]);
+    check_unexpected_token(&[("*3", 0), ("1+*2", 2), ("()", 1), (")", 0), ("ln()", 3), ("ln*2", 2), ("!3", 0), ("%5", 0), ("1+%", 2), ("(!", 1), ("-!", 1), ("ln %", 3), ("|)", 1), ("|*2|", 1), ("abs()", 4)]);
 }
 
 #[test]
@@ -271,7 +340,18 @@ fn leftover_tokens() {
         ("2pi", 1),
         ("pi e", 3),
         ("3!)", 2),
+        ("1|", 1),
+        ("2|3|", 1),
+        ("|2|3", 3),
+        ("|2||3|", 3),
+        ("2log(3)", 1),
+        ("2abs(3)", 1),
     ]);
+}
+
+#[test]
+fn mismatched_pairs() {
+    check_unexpected_token(&[("(1|", 2), ("|1)", 2), ("|(1|)", 3), ("(|1)|", 3), ("(1+|2)", 5), ("ln(2|", 4)]);
 }
 
 #[test]
@@ -287,6 +367,11 @@ fn unknown_symbols_and_names() {
         ("Pi", 0),
         ("pie", 0),
         ("lne", 0),
+        ("LOG(3)", 0),
+        ("Abs(3)", 0),
+        ("{1}", 0),
+        ("[1]", 0),
+        ("(1]", 2),
     ]);
 }
 

@@ -152,6 +152,65 @@ fn functions() {
 }
 
 #[test]
+fn common_logarithm() {
+    check(&[
+        ("log 1000", "3"),
+        ("log(0.001)", "-3"),
+        ("log 2", "0.301029995663981195213739"),
+        ("log 10^5", "5"),
+        ("log(10)^2", "1"),
+        ("log(100)^3", "8"),
+        ("log(1000)!", "6"),
+        ("log(1000)%", "0.03"),
+        ("10^log(2)", "2"),
+    ]);
+    check_error(&["log 0", "log(1-1)"], CalcError::DivByZero);
+    check_error(&["log -1", "log(-10)"], CalcError::Domain);
+}
+
+#[test]
+fn absolute_value() {
+    for src in ["|-3|", "|3|", "abs -3", "abs(-3)", "abs(3)", "abs|-3|", "|(1-4)|", "(|1-4|)"] {
+        assert_eq!(evaluate(src), Ok("3".parse().unwrap()), "input: {src:?}");
+    }
+    check(&[
+        ("|0|", "0"),
+        ("-|-3|", "-3"),
+        ("2-|1-4|*2", "-4"),
+        ("||-1|-2|", "1"),
+        ("|-1|-|-2|", "-1"),
+        ("abs(abs(-2)-5)", "3"),
+    ]);
+}
+
+#[test]
+fn power_and_postfix_operators_after_absolute_value() {
+    check(&[
+        ("|1-4|^3", "27"),
+        ("abs(-3)^3", "27"),
+        ("abs -3^3", "27"),
+        ("|-3|!", "6"),
+        ("abs(-3)!", "6"),
+        ("|-3|%", "0.03"),
+        ("abs(-3)%", "0.03"),
+        ("2^|-3|", "8"),
+    ]);
+}
+
+#[test]
+fn function_of_absolute_value() {
+    check(&[
+        ("ln|-3|", "1.09861228866810969139525"),
+        ("ln|0.5|", "-0.693147180559945309417232"),
+        ("ln|-3|^2", "1.20694896081258197784378"),
+        ("log|-100|", "2"),
+        ("log|0.01|", "-2"),
+        ("sqrt|-16|", "4"),
+    ]);
+    check_error(&["ln|0|", "log|1-1|"], CalcError::DivByZero);
+}
+
+#[test]
 fn power_of_function_depends_on_parentheses() {
     check(&[("sqrt(4)^2", "4"), ("sqrt 4^2", "4"), ("sqrt(4)^3", "8"), ("-sqrt(9)^2", "-9")]);
     assert_eq!(evaluate("ln(2)^2"), evaluate("(ln 2)^2"));
@@ -257,6 +316,7 @@ fn long_and_deep_expressions_do_not_overflow_stack() {
         (&format!("1{}", "!".repeat(count)), "1"),
         (&format!("0{}", "%".repeat(count)), "0"),
         (&format!("{}1{}", "sqrt(".repeat(count), ")".repeat(count)), "1"),
+        (&format!("{}1{}", "|".repeat(count), "|".repeat(count)), "1"),
     ]);
 }
 

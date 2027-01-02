@@ -5,7 +5,7 @@ use crate::expression::Step::{Number, Unary, Binary};
 use crate::expression::tokenizer::Token;
 use crate::expression::operations::{Assoc, Op, Prec, UnaryOp};
 
-enum Pending { LParen(usize), Step(Step) }
+enum Pending<'a> { Paren(Token<'a>, usize), Step(Step) }
 
 pub(crate) fn parse<'a, E: From<SyntaxError>>(tokens: impl Iterator<Item = Result<(usize, Token<'a>), E>>) -> Result<Vec<Step>, E> {
     let mut steps = Vec::new();
@@ -20,7 +20,10 @@ pub(crate) fn parse<'a, E: From<SyntaxError>>(tokens: impl Iterator<Item = Resul
                 steps.push(Number(num));
             },
             (true, Token::LParen) => {
-                pending.push(Pending::LParen(pos));
+                pending.push(Pending::Paren(Token::RParen, pos));
+            }
+            (true, Token::AbsParen) => {
+                pending.push(Pending::Paren(Token::AbsParen, pos));
             }
             (true, Token::Sym(_)) => {
                 if let Some(op) = token.to_unary_op() && op.is_prefix() {
@@ -32,14 +35,6 @@ pub(crate) fn parse<'a, E: From<SyntaxError>>(tokens: impl Iterator<Item = Resul
                 }
                 else {
                     return Err(SyntaxError::UnexpectedToken { pos }.into());
-                }
-            }
-            (false, Token::RParen) => {
-                while let Pending::Step(step) = pending.pop().ok_or(SyntaxError::UnexpectedToken { pos })? {
-                    steps.push(step);
-                }
-                if let Some(Pending::Step(step)) = pending.pop_if(|top| matches!(top, Pending::Step(Unary(op)) if op.is_function())) {
-                    steps.push(step);
                 }
             }
             (false, Token::Sym(_)) => {
@@ -58,6 +53,21 @@ pub(crate) fn parse<'a, E: From<SyntaxError>>(tokens: impl Iterator<Item = Resul
                     return Err(SyntaxError::UnexpectedToken { pos }.into());
                 }
             },
+            (false, paren) => {
+                loop {
+                    match pending.pop() {
+                        Some(Pending::Step(step)) => steps.push(step),
+                        Some(Pending::Paren(pair, ..)) if pair == paren => break,
+                        _ => return Err(SyntaxError::UnexpectedToken { pos }.into()),
+                    }
+                }
+                if paren == Token::AbsParen {
+                    steps.push(Unary(UnaryOp::Abs));
+                }
+                if let Some(Pending::Step(step)) = pending.pop_if(|top| matches!(top, Pending::Step(Unary(op)) if op.is_function())) {
+                    steps.push(step);
+                }
+            }
             _ => return Err(SyntaxError::UnexpectedToken { pos }.into()),
         }
     }
@@ -69,7 +79,7 @@ pub(crate) fn parse<'a, E: From<SyntaxError>>(tokens: impl Iterator<Item = Resul
     while let Some(top) = pending.pop() {
         match top {
             Pending::Step(step) => steps.push(step),
-            Pending::LParen(pos) => return Err(SyntaxError::UnclosedParen { pos }.into()),
+            Pending::Paren(_, pos) => return Err(SyntaxError::UnclosedParen { pos }.into()),
         }
     }
     Ok(steps)
@@ -99,7 +109,9 @@ impl Token<'_> {
     fn to_unary_op(self) -> Option<UnaryOp> {
         match self {
             Token::Sym("-") => Some(UnaryOp::Neg),
+            Token::Sym("abs") => Some(UnaryOp::Abs),
             Token::Sym("ln") => Some(UnaryOp::Ln),
+            Token::Sym("log") => Some(UnaryOp::Log),
             Token::Sym("sqrt") => Some(UnaryOp::Sqrt),
             Token::Sym("!") => Some(UnaryOp::Factorial),
             Token::Sym("%") => Some(UnaryOp::Percent),
@@ -108,10 +120,10 @@ impl Token<'_> {
     }
 }
 
-impl Pending {
+impl Pending<'_> {
     fn comes_first(&self, op: Op) -> bool {
         let prec = match self {
-            Pending::LParen(_) => Prec::Lowest,
+            Pending::Paren(_, _) => Prec::Lowest,
             Pending::Step(Unary(op)) => op.prec(),
             Pending::Step(Binary(op)) => op.prec(),
             Pending::Step(_) => unreachable!(),

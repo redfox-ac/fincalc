@@ -48,6 +48,10 @@ impl ExactNum {
         Ok(ExactNum(-self.0))
     }
 
+    pub(crate) fn abs(self) -> Result<ExactNum, CalcError> {
+        Ok(ExactNum(self.0.abs()))
+    }
+
     pub(crate) fn ln(self) -> Result<ExactNum, CalcError> {
         if self.is_zero() {
             return Err(CalcError::DivByZero);
@@ -56,6 +60,16 @@ impl ExactNum {
             return Err(CalcError::Domain)
         }
         wrap(Some(self.0.ln()))
+    }
+
+    pub(crate) fn log10(self) -> Result<ExactNum, CalcError> {
+        if self.is_zero() {
+            return Err(CalcError::DivByZero);
+        }
+        if self.is_negative() {
+            return Err(CalcError::Domain)
+        }
+        wrap(Some(self.0.log10()))
     }
 
     pub(crate) fn sqrt(self) -> Result<ExactNum, CalcError> {
