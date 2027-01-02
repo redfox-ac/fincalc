@@ -16,6 +16,9 @@ fn single_tokens() {
         ("*", Token::Sym("*")),
         ("/", Token::Sym("/")),
         ("^", Token::Sym("^")),
+        ("!", Token::Sym("!")),
+        ("%", Token::Sym("%")),
+        ("pi", Token::Sym("pi")),
         ("(", Token::LParen),
         (")", Token::RParen),
     ];
@@ -66,6 +69,13 @@ fn symbols_are_split_one_by_one() {
         tokens("2--3"),
         Ok(vec![num("2"), Token::Sym("-"), Token::Sym("-"), num("3")])
     );
+}
+
+#[test]
+fn postfix_symbols_are_split_one_by_one() {
+    assert_eq!(tokens("3!!"), Ok(vec![num("3"), Token::Sym("!"), Token::Sym("!")]));
+    assert_eq!(tokens("5%%"), Ok(vec![num("5"), Token::Sym("%"), Token::Sym("%")]));
+    assert_eq!(tokens("pi!%"), Ok(vec![Token::Sym("pi"), Token::Sym("!"), Token::Sym("%")]));
 }
 
 #[test]

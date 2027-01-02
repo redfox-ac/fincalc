@@ -1,4 +1,5 @@
 use crate::errors::SyntaxError;
+use crate::ExactNum;
 use crate::expression::Step;
 use crate::expression::Step::{Number, Unary, Binary};
 use crate::expression::tokenizer::Token;
@@ -22,8 +23,16 @@ pub(crate) fn parse<'a, E: From<SyntaxError>>(tokens: impl Iterator<Item = Resul
                 pending.push(Pending::LParen(pos));
             }
             (true, Token::Sym(_)) => {
-                let op = token.to_unary_op().ok_or(SyntaxError::UnexpectedToken { pos })?;
-                pending.push(Pending::Step(Unary(op)));
+                if let Some(op) = token.to_unary_op() && op.is_prefix() {
+                    pending.push(Pending::Step(Unary(op)));
+                }
+                else if let Some(num) = token.to_number() {
+                    expects_value = false;
+                    steps.push(Number(num));
+                }
+                else {
+                    return Err(SyntaxError::UnexpectedToken { pos }.into());
+                }
             }
             (false, Token::RParen) => {
                 while let Pending::Step(step) = pending.pop().ok_or(SyntaxError::UnexpectedToken { pos })? {
@@ -34,13 +43,20 @@ pub(crate) fn parse<'a, E: From<SyntaxError>>(tokens: impl Iterator<Item = Resul
                 }
             }
             (false, Token::Sym(_)) => {
-                expects_value = true;
+                if let Some(op) = token.to_binary_op() {
+                    expects_value = true;
 
-                let op = token.to_binary_op().ok_or(SyntaxError::UnexpectedToken { pos })?;
-                while let Some(Pending::Step(step)) = pending.pop_if(|top| top.comes_first(op)) {
-                    steps.push(step);
+                    while let Some(Pending::Step(step)) = pending.pop_if(|top| top.comes_first(op)) {
+                        steps.push(step);
+                    }
+                    pending.push(Pending::Step(Binary(op)));
                 }
-                pending.push(Pending::Step(Binary(op)));
+                else if let Some(op) = token.to_unary_op() && !op.is_prefix() {
+                    steps.push(Unary(op));
+                }
+                else {
+                    return Err(SyntaxError::UnexpectedToken { pos }.into());
+                }
             },
             _ => return Err(SyntaxError::UnexpectedToken { pos }.into()),
         }
@@ -60,6 +76,15 @@ pub(crate) fn parse<'a, E: From<SyntaxError>>(tokens: impl Iterator<Item = Resul
 }
 
 impl Token<'_> {
+    fn to_number(self) -> Option<ExactNum> {
+        match self {
+            Token::Num(num) => Some(num),
+            Token::Sym("PI" | "pi") => Some(ExactNum::PI),
+            Token::Sym("E" | "e") => Some(ExactNum::E),
+            _ => None,
+        }
+    }
+
     fn to_binary_op(self) -> Option<Op> {
         match self {
             Token::Sym("+") => Some(Op::Add),
@@ -76,6 +101,8 @@ impl Token<'_> {
             Token::Sym("-") => Some(UnaryOp::Neg),
             Token::Sym("ln") => Some(UnaryOp::Ln),
             Token::Sym("sqrt") => Some(UnaryOp::Sqrt),
+            Token::Sym("!") => Some(UnaryOp::Factorial),
+            Token::Sym("%") => Some(UnaryOp::Percent),
             _ => None,
         }
     }

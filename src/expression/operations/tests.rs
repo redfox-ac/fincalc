@@ -214,10 +214,86 @@ fn functions_of_negative_number_are_domain_errors() {
 }
 
 #[test]
+fn factorial() {
+    let cases = [
+        ("0", "1"),
+        ("1", "1"),
+        ("2", "2"),
+        ("3", "6"),
+        ("3.0", "6"),
+        ("5", "120"),
+        ("10", "3628800"),
+        ("20", "2432902008176640000"),
+        ("27", "10888869450418352160768000000"),
+    ];
+    for (input, want) in cases {
+        assert_eq!(UnaryOp::Factorial.apply(n(input)), Ok(n(want)), "{input}!");
+    }
+}
+
+#[test]
+fn factorial_overflow() {
+    for input in ["28", "1000000000000", "79228162514264337593543950335"] {
+        assert_eq!(UnaryOp::Factorial.apply(n(input)), Err(CalcError::Overflow), "{input}!");
+    }
+}
+
+#[test]
+fn factorial_of_negative_or_non_integer_is_domain_error() {
+    for input in [
+        "-1",
+        "-3",
+        "-3.0",
+        "3.5",
+        "0.5",
+        "-3.5",
+        "0.0000000000000000000000000001",
+        "27.5",
+        "-79228162514264337593543950335",
+    ] {
+        assert_eq!(UnaryOp::Factorial.apply(n(input)), Err(CalcError::Domain), "({input})!");
+    }
+}
+
+#[test]
+fn factorial_of_negative_zero() {
+    let zero = n("0").neg().unwrap();
+    assert_eq!(UnaryOp::Factorial.apply(zero), Ok(n("1")));
+}
+
+#[test]
+fn percent() {
+    let cases = [
+        ("5", "0.05"),
+        ("100", "1"),
+        ("250", "2.5"),
+        ("0.5", "0.005"),
+        ("-5", "-0.05"),
+        ("0", "0"),
+        ("79228162514264337593543950300", "792281625142643375935439503"),
+    ];
+    for (input, want) in cases {
+        assert_eq!(UnaryOp::Percent.apply(n(input)), Ok(n(want)), "{input}%");
+    }
+}
+
+#[test]
 fn only_named_operators_are_functions() {
     assert!(UnaryOp::Ln.is_function());
     assert!(UnaryOp::Sqrt.is_function());
     assert!(!UnaryOp::Neg.is_function());
+    assert!(!UnaryOp::Factorial.is_function());
+    assert!(!UnaryOp::Percent.is_function());
+}
+
+#[test]
+fn only_postfix_operators_are_not_prefix() {
+    for op in [UnaryOp::Neg, UnaryOp::Ln, UnaryOp::Sqrt] {
+        assert!(op.is_prefix(), "{op:?}");
+    }
+    for op in [UnaryOp::Factorial, UnaryOp::Percent] {
+        assert!(!op.is_prefix(), "{op:?}");
+    }
 }
 
 #[test]
@@ -227,11 +303,13 @@ fn precedence_order() {
 
     assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Ln.prec());
     assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Sqrt.prec());
+    assert_eq!(UnaryOp::Factorial.prec(), UnaryOp::Percent.prec());
 
     assert!(Prec::Lowest < Op::Add.prec());
     assert!(Op::Add.prec() < Op::Mul.prec());
     assert!(Op::Mul.prec() < UnaryOp::Neg.prec());
     assert!(UnaryOp::Neg.prec() < Op::Pow.prec());
+    assert!(Op::Pow.prec() < UnaryOp::Factorial.prec());
 }
 
 #[test]

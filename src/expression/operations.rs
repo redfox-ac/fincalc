@@ -5,10 +5,10 @@ use crate::number::ExactNum;
 pub(crate) enum Op { Add, Sub, Mul, Div, Pow }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum UnaryOp { Neg, Ln, Sqrt }
+pub(crate) enum UnaryOp { Neg, Ln, Sqrt, Factorial, Percent }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Prec { Lowest, Sum, Product, Prefix, Power }
+pub(crate) enum Prec { Lowest, Sum, Product, Prefix, Power, Postfix }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Assoc { Left, Right }
@@ -44,6 +44,7 @@ impl UnaryOp {
     pub fn prec(self) -> Prec {
         match self {
             UnaryOp::Neg | UnaryOp::Ln | UnaryOp::Sqrt => Prec::Prefix,
+            UnaryOp::Factorial | UnaryOp::Percent => Prec::Postfix,
         }
     }
 
@@ -52,12 +53,16 @@ impl UnaryOp {
             UnaryOp::Neg => a.neg(),
             UnaryOp::Ln => a.ln(),
             UnaryOp::Sqrt => a.sqrt(),
+            UnaryOp::Factorial => a.factorial(),
+            UnaryOp::Percent => a.percent(),
         }
     }
 
     pub fn is_function(self) -> bool {
         matches!(self, UnaryOp::Ln | UnaryOp::Sqrt)
     }
+    
+    pub fn is_prefix(self) -> bool { self.prec() == Prec::Prefix }
 }
 
 #[cfg(test)]

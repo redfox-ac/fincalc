@@ -1,4 +1,5 @@
 use rust_decimal::{Decimal, MathematicalOps};
+use rust_decimal::prelude::FromPrimitive;
 use super::{CalcError, ExactNum};
 
 impl ExactNum {
@@ -62,6 +63,21 @@ impl ExactNum {
             return Err(CalcError::Domain);
         }
         wrap(self.0.abs().sqrt())
+    }
+
+    pub(crate) fn factorial(self) -> Result<ExactNum, CalcError> {
+        if !self.is_integer() || self.is_negative() {
+            return Err(CalcError::Domain);
+        }
+        let mut result = Decimal::ONE;
+        for i in 1..=self.0.as_i128() {
+            result = result.checked_mul(Decimal::from_i128(i).unwrap()).ok_or(CalcError::Overflow)?;
+        }
+        wrap(Some(result))
+    }
+
+    pub(crate) fn percent(self) -> Result<ExactNum, CalcError> {
+        self.div(ExactNum(Decimal::ONE_HUNDRED))
     }
 }
 

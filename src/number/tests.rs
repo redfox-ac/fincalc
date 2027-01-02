@@ -8,6 +8,8 @@ fn n(s: &str) -> ExactNum {
 fn constants() {
     assert_eq!(ExactNum::ZERO, n("0"));
     assert_eq!(ExactNum::ONE, n("1"));
+    assert_eq!(ExactNum::PI, n("3.1415926535897932384626433833"));
+    assert_eq!(ExactNum::E, n("2.7182818284590452353602874714"));
 }
 
 #[test]

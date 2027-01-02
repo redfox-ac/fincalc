@@ -7,12 +7,14 @@ fn show_with_parentheses(steps: &[Step]) -> String {
         let shown = match step {
             Number(num) => num.to_string(),
             Unary(op) => {
-                let sym = match op {
-                    UnaryOp::Neg => "-",
-                    UnaryOp::Ln => "ln ",
-                    UnaryOp::Sqrt => "sqrt ",
-                };
-                format!("({sym}{})", stack.pop().unwrap())
+                let operand = stack.pop().unwrap();
+                match op {
+                    UnaryOp::Neg => format!("(-{operand})"),
+                    UnaryOp::Ln => format!("(ln {operand})"),
+                    UnaryOp::Sqrt => format!("(sqrt {operand})"),
+                    UnaryOp::Factorial => format!("({operand}!)"),
+                    UnaryOp::Percent => format!("({operand}%)"),
+                }
             }
             Binary(op) => {
                 let sym = match op {
@@ -53,6 +55,25 @@ fn check_unexpected_token(cases: &[(&str, usize)]) {
 #[test]
 fn single_number() {
     check(&[("1", "1"), ("1.5", "1.5")]);
+}
+
+#[test]
+fn constants() {
+    let (pi, e) = (ExactNum::PI, ExactNum::E);
+    check(&[
+        ("pi", &format!("{pi}")),
+        ("PI", &format!("{pi}")),
+        ("e", &format!("{e}")),
+        ("E", &format!("{e}")),
+        ("(e)", &format!("{e}")),
+        ("-e", &format!("(-{e})")),
+        ("ln e", &format!("(ln {e})")),
+        ("ln(e)", &format!("(ln {e})")),
+        ("2^pi", &format!("(2 ^ {pi})")),
+        ("e^-1", &format!("({e} ^ (-1))")),
+        ("pi-1", &format!("({pi} - 1)")),
+        ("pi-5+1", &format!("(({pi} - 5) + 1)")),
+    ]);
 }
 
 #[test]
@@ -146,6 +167,57 @@ fn negative_sign_before_parentheses_binds_after_power() {
 }
 
 #[test]
+fn postfix_operators() {
+    check(&[
+        ("3!", "(3!)"),
+        ("5%", "(5%)"),
+        ("(1+2)!", "((1 + 2)!)"),
+        ("(1+2)%", "((1 + 2)%)"),
+        ("3!!", "((3!)!)"),
+        ("3!%", "((3!)%)"),
+        ("3%!", "((3%)!)"),
+        ("5%%", "((5%)%)"),
+        ("5%+3%", "((5%) + (3%))"),
+        ("200+10%", "(200 + (10%))"),
+        ("3!-1", "((3!) - 1)"),
+        ("5%*-2", "((5%) * (-2))"),
+        ("(3!)", "(3!)"),
+    ]);
+}
+
+#[test]
+fn postfix_operator_binds_first() {
+    check(&[
+        ("-3!", "(-(3!))"),
+        ("2*3!", "(2 * (3!))"),
+        ("2^3!", "(2 ^ (3!))"),
+        ("3!^2", "((3!) ^ 2)"),
+        ("50%^2", "((50%) ^ 2)"),
+        ("ln 3!", "(ln (3!))"),
+        ("ln 50%", "(ln (50%))"),
+        ("2^-3!", "(2 ^ (-(3!)))"),
+        ("2^3!^2", "(2 ^ ((3!) ^ 2))"),
+        ("-(3)!", "(-(3!))"),
+    ]);
+}
+
+#[test]
+fn function_with_parentheses_binds_before_postfix_operator() {
+    check(&[
+        ("ln(3)!", "((ln 3)!)"),
+        ("ln(50)%", "((ln 50)%)"),
+        ("-sqrt(9)!", "(-((sqrt 9)!))"),
+        ("2*sqrt(9)!", "(2 * ((sqrt 9)!))"),
+    ]);
+}
+
+#[test]
+fn postfix_operators_after_constants() {
+    let (pi, e) = (ExactNum::PI, ExactNum::E);
+    check(&[("pi!", &format!("({pi}!)")), ("e%", &format!("({e}%)")), ("-pi%", &format!("(-({pi}%))"))]);
+}
+
+#[test]
 fn parentheses() {
     check(&[
         ("((1))", "1"),
@@ -160,14 +232,14 @@ fn parentheses() {
 
 #[test]
 fn unexpected_end() {
-    for src in ["", "1+", "-", "(", "(1+", "ln", "ln("] {
+    for src in ["", "1+", "-", "(", "(1+", "ln", "ln(", "pi-", "3!+", "5%*"] {
         assert_eq!(parsed(src), Err(SyntaxError::UnexpectedEnd), "input: {src:?}");
     }
 }
 
 #[test]
 fn unclosed_paren() {
-    let cases = [("(1", 0), ("(1+2", 0), ("((1)", 0), ("(1+(2)", 0), ("((1", 1), ("2*(3+4", 2), ("ln(2", 2), ("(1)+(2", 4)];
+    let cases = [("(1", 0), ("(1+2", 0), ("((1)", 0), ("(1+(2)", 0), ("((1", 1), ("2*(3+4", 2), ("ln(2", 2), ("(1)+(2", 4), ("(pi", 0), ("(3!", 0), ("2*(5%", 2)];
     for (src, pos) in cases {
         assert_eq!(parsed(src), Err(SyntaxError::UnclosedParen { pos }), "input: {src:?}");
     }
@@ -175,7 +247,7 @@ fn unclosed_paren() {
 
 #[test]
 fn unexpected_token_at_start_of_value() {
-    check_unexpected_token(&[("*3", 0), ("1+*2", 2), ("()", 1), (")", 0), ("ln()", 3), ("ln*2", 2)]);
+    check_unexpected_token(&[("*3", 0), ("1+*2", 2), ("()", 1), (")", 0), ("ln()", 3), ("ln*2", 2), ("!3", 0), ("%5", 0), ("1+%", 2), ("(!", 1), ("-!", 1), ("ln %", 3)]);
 }
 
 #[test]
@@ -189,6 +261,16 @@ fn leftover_tokens() {
         ("2ln(3)", 1),
         ("(2)ln 3", 3),
         ("ln 2)", 4),
+        ("pi 5", 3),
+        ("pi(2)", 2),
+        ("5%3", 2),
+        ("3!2", 2),
+        ("5%(3)", 2),
+        ("5%pi", 2),
+        ("3!ln 2", 2),
+        ("2pi", 1),
+        ("pi e", 3),
+        ("3!)", 2),
     ]);
 }
 
@@ -202,6 +284,9 @@ fn unknown_symbols_and_names() {
         ("1+abc(3)", 2),
         ("LN(3)", 0),
         ("lnsqrt 4", 0),
+        ("Pi", 0),
+        ("pie", 0),
+        ("lne", 0),
     ]);
 }
 

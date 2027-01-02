@@ -16,6 +16,12 @@ impl ExactNum {
     /// = 1
     pub const ONE: Self = Self(Decimal::ONE);
 
+    /// = PI (3.141592653...)
+    pub const PI: Self = Self(Decimal::PI);
+
+    /// = E (2.7182818284...)
+    pub const E: Self = Self(Decimal::E);
+
     /// Returns the sign of the number as a [`Sign`](crate::Sign).
     #[must_use]
     pub fn sign(self) -> Sign {
