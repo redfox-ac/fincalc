@@ -10,6 +10,7 @@ pub(crate) enum Token<'a> {
     Sym(&'a str),
     LParen,
     RParen,
+    AbsParen,
 }
 
 pub(crate) fn tokenize(src: &str) -> impl Iterator<Item=Result<(usize, Token<'_>), TokenizerError>> {
@@ -39,6 +40,7 @@ pub(crate) fn tokenize(src: &str) -> impl Iterator<Item=Result<(usize, Token<'_>
                 match chr {
                     '(' => Token::LParen,
                     ')' => Token::RParen,
+                    '|' => Token::AbsParen,
                     _ => Token::Sym(&src[pos..pos + chr.len_utf8()]),
                 }
             )))

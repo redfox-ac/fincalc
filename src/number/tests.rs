@@ -8,6 +8,8 @@ fn n(s: &str) -> ExactNum {
 fn constants() {
     assert_eq!(ExactNum::ZERO, n("0"));
     assert_eq!(ExactNum::ONE, n("1"));
+    assert_eq!(ExactNum::PI, n("3.1415926535897932384626433833"));
+    assert_eq!(ExactNum::E, n("2.7182818284590452353602874714"));
 }
 
 #[test]
@@ -102,6 +104,46 @@ fn sign_of_product() {
 fn is_integer() {
     assert!(n("2.0").is_integer());
     assert!(!n("2.5").is_integer());
+}
+
+#[test]
+fn gcd() {
+    let cases = [
+        ("4", "2", "2"),
+        ("2", "4", "2"),
+        ("12", "18", "6"),
+        ("7", "5", "1"),
+        ("9", "9", "9"),
+        ("4", "0", "4"),
+        ("0", "4", "4"),
+        ("12.0", "18", "6"),
+        ("79228162514264337593543950335", "5", "5"),
+    ];
+    for (left, right, want) in cases {
+        assert_eq!(n(left).gcd(n(right)), Ok(n(want)), "gcd({left}, {right})");
+    }
+}
+
+#[test]
+fn gcd_errors() {
+    assert_eq!(n("0").gcd(n("0")), Err(CalcError::DivByZero));
+    for (left, right) in [("1.5", "3"), ("3", "1.5"), ("1.5", "0.5")] {
+        assert_eq!(n(left).gcd(n(right)), Err(CalcError::Domain), "gcd({left}, {right})");
+    }
+}
+
+#[test]
+fn rem() {
+    let cases = [
+        ("7", "3", "1"),
+        ("3", "7", "3"),
+        ("6", "3", "0"),
+        ("0", "3", "0"),
+        ("79228162514264337593543950335", "10", "5"),
+    ];
+    for (left, right, want) in cases {
+        assert_eq!(n(left).rem(n(right)), Ok(n(want)), "{left} rem {right}");
+    }
 }
 
 #[test]
