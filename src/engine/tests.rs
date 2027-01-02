@@ -282,6 +282,133 @@ fn factorial_of_negative_or_non_integer_is_domain_error() {
 }
 
 #[test]
+fn modulo() {
+    check(&[
+        ("7 MOD 3", "1"),
+        ("7 mod 3", "1"),
+        ("7MOD3", "1"),
+        ("5.5 MOD 2", "1.5"),
+        ("1+7 MOD 3", "2"),
+        ("2*7 MOD 3", "2"),
+        ("7 MOD 3*2", "2"),
+        ("17 MOD 10 MOD 4", "3"),
+        ("2^10 MOD 1000", "24"),
+        ("7 MOD 2^2", "3"),
+        ("5C2 MOD 3", "1"),
+        ("-(7 MOD 3)", "-1"),
+    ]);
+}
+
+#[test]
+fn modulo_is_never_negative() {
+    check(&[
+        ("-7 MOD 3", "2"),
+        ("(-7) MOD 3", "2"),
+        ("7 MOD -3", "1"),
+        ("-7 MOD -3", "2"),
+        ("(1-3) MOD 12", "10"),
+        ("-5.5 MOD 2", "0.5"),
+        ("-6 MOD 3", "0"),
+    ]);
+}
+
+#[test]
+fn remainder() {
+    check(&[
+        ("7 REM 3", "1"),
+        ("7 rem 3", "1"),
+        ("-7 REM 3", "-1"),
+        ("7 REM -3", "1"),
+        ("-7 REM -3", "-1"),
+        ("5.5 REM 2", "1.5"),
+        ("1+7 REM 3", "2"),
+        ("17 REM 10 REM 4", "3"),
+    ]);
+}
+
+#[test]
+fn modulo_by_zero_is_div_by_zero() {
+    check_error(&["5 MOD 0", "0 MOD 0", "-5 MOD 0", "5 MOD (2-2)", "1+2*(3 MOD 0)"], CalcError::DivByZero);
+}
+
+#[test]
+fn combinations_and_permutations() {
+    check(&[
+        ("5C2", "10"),
+        ("5P2", "20"),
+        ("5 C 2", "10"),
+        ("5C0", "1"),
+        ("5P0", "1"),
+        ("5C5", "1"),
+        ("5P5", "120"),
+        ("2C5", "0"),
+        ("2P5", "0"),
+        ("45C6", "8145060"),
+        ("1000000C3", "166666166667000000"),
+        ("95C47", "3217533506933149454210801550"),
+        ("96C48", "6435067013866298908421603100"),
+    ]);
+    check_error(&["100C50", "28P28", "1000000P1000000"], CalcError::Overflow);
+}
+
+#[test]
+fn combinations_and_permutations_in_expressions() {
+    check(&[
+        ("5C2C3", "120"),
+        ("2*5C2", "20"),
+        ("2*5P2", "40"),
+        ("-5C2", "-10"),
+        ("-5P2", "-20"),
+        ("5C2^2", "5"),
+        ("5P2^2", "120"),
+        ("2^5C2", "496"),
+        ("(5C2)^2", "100"),
+        ("5C2!", "10"),
+        ("3!P2", "30"),
+        ("5P3/3!", "10"),
+        ("(1+4)C(3-1)", "10"),
+        ("|-5|C2", "10"),
+        ("log 5C2", "1"),
+        ("5C2*0.5^2*0.5^3", "0.3125"),
+        ("2^5P2", "992"),
+        ("500%C2", "10"),
+        ("5C200%", "10"),
+        ("sqrt(25)P2", "20"),
+        ("6C3/52C5", "0.000007695385846646350848"),
+        ("1-3C1*5P2", "-59"),
+        ("(-5C2)^2", "100"),
+    ]);
+}
+
+#[test]
+fn combinations_and_permutations_are_exact_without_max_digits() {
+    let calc = FinCalc::new(Config { max_digits: None });
+    let cases = [
+        ("6C2", "15"),
+        ("6C3", "20"),
+        ("52C5", "2598960"),
+        ("1000000C3", "166666166667000000"),
+        ("95C47", "3217533506933149454210801550"),
+        ("99C49", "50445672272782096667406248628"),
+        ("27P27", "10888869450418352160768000000"),
+    ];
+    for (src, want) in cases {
+        assert_eq!(calc.evaluate(src), Ok(want.parse().unwrap()), "input: {src:?}");
+    }
+}
+
+#[test]
+fn combinations_and_permutations_of_negative_or_non_integer_are_domain_errors() {
+    check_error(
+        &[
+            "(-5)C2", "(-5)P2", "5C-2", "5P-2", "5C(-2)", "5P(-2)", "(-2)C(-5)", "(-2)P(-5)", "5.5C2", "5.5P2", "5C2.5",
+            "5P2.5", "2.5C5", "2.5P5", "5C2%", "ln(5)C2", "1+2*5C2.5", "0*(-5)P2",
+        ],
+        CalcError::Domain,
+    );
+}
+
+#[test]
 fn percent() {
     check(&[
         ("5%", "0.05"),
@@ -315,6 +442,9 @@ fn long_and_deep_expressions_do_not_overflow_stack() {
         (&format!("{}1", "sqrt ".repeat(count)), "1"),
         (&format!("1{}", "!".repeat(count)), "1"),
         (&format!("0{}", "%".repeat(count)), "0"),
+        (&format!("1{}", " MOD 2".repeat(count)), "1"),
+        (&format!("1{}", "C1".repeat(count)), "1"),
+        (&format!("1{}", "P1".repeat(count)), "1"),
         (&format!("{}1{}", "sqrt(".repeat(count), ")".repeat(count)), "1"),
         (&format!("{}1{}", "|".repeat(count), "|".repeat(count)), "1"),
     ]);

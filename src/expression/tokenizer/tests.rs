@@ -80,6 +80,18 @@ fn postfix_symbols_are_split_one_by_one() {
 }
 
 #[test]
+fn modulo_and_remainder_symbols() {
+    assert_eq!(tokens("7MOD3"), Ok(vec![num("7"), Token::Sym("MOD"), num("3")]));
+    assert_eq!(tokens("7 REM -3"), Ok(vec![num("7"), Token::Sym("REM"), Token::Sym("-"), num("3")]));
+}
+
+#[test]
+fn combination_and_permutation_symbols() {
+    assert_eq!(tokens("5C2"), Ok(vec![num("5"), Token::Sym("C"), num("2")]));
+    assert_eq!(tokens("5 P 2"), Ok(vec![num("5"), Token::Sym("P"), num("2")]));
+}
+
+#[test]
 fn bars_are_split_one_by_one() {
     assert_eq!(tokens("||"), Ok(vec![Token::AbsParen, Token::AbsParen]));
     assert_eq!(

@@ -102,6 +102,10 @@ impl Token<'_> {
             Token::Sym("*") => Some(Op::Mul),
             Token::Sym("/") => Some(Op::Div),
             Token::Sym("^") => Some(Op::Pow),
+            Token::Sym("MOD" | "mod") => Some(Op::Mod),
+            Token::Sym("REM" | "rem") => Some(Op::Rem),
+            Token::Sym("C") => Some(Op::Combination),
+            Token::Sym("P") => Some(Op::Permutation),
             _ => None,
         }
     }

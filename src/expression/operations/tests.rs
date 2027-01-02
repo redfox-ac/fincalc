@@ -301,6 +301,269 @@ fn factorial_of_negative_zero() {
 }
 
 #[test]
+fn remainder_has_sign_of_dividend() {
+    let cases = [
+        ("7", "3", "1"),
+        ("-7", "3", "-1"),
+        ("7", "-3", "1"),
+        ("-7", "-3", "-1"),
+        ("-2", "3", "-2"),
+        ("6", "3", "0"),
+        ("-6", "3", "0"),
+        ("0", "3", "0"),
+        ("3", "7", "3"),
+        ("5.5", "2", "1.5"),
+        ("-5.5", "2", "-1.5"),
+        ("0.3", "0.1", "0"),
+        ("1", "0.3", "0.1"),
+        ("0.0000000000000000000000000001", "79228162514264337593543950335", "0.0000000000000000000000000001"),
+        ("79228162514264337593543950335", "0.0000000000000000000000000001", "0"),
+        ("79228162514264337593543950335", "0.7", "0"),
+        ("-79228162514264337593543950335", "2", "-1"),
+    ];
+    for (left, right, want) in cases {
+        assert_eq!(Op::Rem.apply(n(left), n(right)), Ok(n(want)), "{left} REM {right}");
+    }
+}
+
+#[test]
+fn modulo_of_positive_numbers() {
+    let cases = [
+        ("7", "3", "1"),
+        ("6", "3", "0"),
+        ("0", "3", "0"),
+        ("3", "7", "3"),
+        ("5.5", "2", "1.5"),
+        ("0.3", "0.1", "0"),
+        ("1", "0.3", "0.1"),
+        ("79228162514264337593543950335", "2", "1"),
+        ("79228162514264337593543950335", "0.0000000000000000000000000001", "0"),
+    ];
+    for (left, right, want) in cases {
+        assert_eq!(Op::Mod.apply(n(left), n(right)), Ok(n(want)), "{left} MOD {right}");
+    }
+}
+
+#[test]
+fn modulo_is_never_negative() {
+    let cases = [
+        ("-7", "3", "2"),
+        ("-1", "3", "2"),
+        ("-2", "3", "1"),
+        ("-6", "3", "0"),
+        ("-5.5", "2", "0.5"),
+        ("-0.1", "0.3", "0.2"),
+        ("-79228162514264337593543950335", "2", "1"),
+        ("-1", "79228162514264337593543950335", "79228162514264337593543950334"),
+        ("7", "-3", "1"),
+        ("-7", "-3", "2"),
+        ("6", "-3", "0"),
+        ("-6", "-3", "0"),
+        ("0", "-3", "0"),
+        ("3", "-7", "3"),
+        ("-3", "-7", "4"),
+        ("5.5", "-2", "1.5"),
+        ("-5.5", "-2", "0.5"),
+        ("79228162514264337593543950335", "-2", "1"),
+        ("-79228162514264337593543950335", "-2", "1"),
+        ("-1", "-79228162514264337593543950335", "79228162514264337593543950334"),
+    ];
+    for (left, right, want) in cases {
+        assert_eq!(Op::Mod.apply(n(left), n(right)), Ok(n(want)), "{left} MOD {right}");
+    }
+}
+
+#[test]
+fn remainder_and_modulo_of_small_integers() {
+    for left in -20_i32..=20 {
+        for right in (-7_i32..=7).filter(|&right| right != 0) {
+            let (a, b) = (n(&left.to_string()), n(&right.to_string()));
+            assert_eq!(Op::Rem.apply(a, b), Ok(n(&(left % right).to_string())), "{left} REM {right}");
+            assert_eq!(Op::Mod.apply(a, b), Ok(n(&left.rem_euclid(right).to_string())), "{left} MOD {right}");
+        }
+    }
+}
+
+#[test]
+fn remainder_and_modulo_by_zero() {
+    let zero = n("0");
+    for right in [zero, zero.neg().unwrap()] {
+        for left in ["5", "-5", "0", "79228162514264337593543950335"] {
+            assert_eq!(Op::Rem.apply(n(left), right), Err(CalcError::DivByZero), "{left} REM {right}");
+            assert_eq!(Op::Mod.apply(n(left), right), Err(CalcError::DivByZero), "{left} MOD {right}");
+        }
+    }
+}
+
+#[test]
+fn combination() {
+    let cases = [
+        ("0", "0", "1"),
+        ("5", "0", "1"),
+        ("5", "1", "5"),
+        ("5", "2", "10"),
+        ("5", "3", "10"),
+        ("5", "5", "1"),
+        ("5.0", "2.0", "10"),
+        ("6", "2", "15"),
+        ("45", "6", "8145060"),
+        ("52", "5", "2598960"),
+        ("1000000", "3", "166666166667000000"),
+        ("1000000", "999997", "166666166667000000"),
+        ("95", "47", "3217533506933149454210801550"),
+        ("96", "48", "6435067013866298908421603100"),
+        ("98", "49", "25477612258980856902730428600"),
+        ("79228162514264337593543950335", "0", "1"),
+        ("79228162514264337593543950335", "1", "79228162514264337593543950335"),
+        ("79228162514264337593543950335", "79228162514264337593543950334", "79228162514264337593543950335"),
+        ("79228162514264337593543950335", "79228162514264337593543950335", "1"),
+    ];
+    for (total, chosen, want) in cases {
+        assert_eq!(Op::Combination.apply(n(total), n(chosen)), Ok(n(want)), "{total}C{chosen}");
+    }
+}
+
+#[test]
+fn combination_is_sum_of_two_above() {
+    let comb = |total: u32, chosen: u32| {
+        Op::Combination.apply(n(&total.to_string()), n(&chosen.to_string())).unwrap()
+    };
+    for total in 1..=98 {
+        for chosen in 1..=total {
+            let want = comb(total - 1, chosen - 1).add(comb(total - 1, chosen)).unwrap();
+            assert_eq!(comb(total, chosen), want, "{total}C{chosen}");
+        }
+    }
+}
+
+#[test]
+fn permutation() {
+    let cases = [
+        ("0", "0", "1"),
+        ("5", "0", "1"),
+        ("5", "1", "5"),
+        ("5", "2", "20"),
+        ("5", "3", "60"),
+        ("5", "4", "120"),
+        ("5", "5", "120"),
+        ("5.0", "2.0", "20"),
+        ("10", "6", "151200"),
+        ("1000000", "3", "999997000002000000"),
+        ("27", "27", "10888869450418352160768000000"),
+        ("79228162514264337593543950335", "0", "1"),
+        ("79228162514264337593543950335", "1", "79228162514264337593543950335"),
+    ];
+    for (total, chosen, want) in cases {
+        assert_eq!(Op::Permutation.apply(n(total), n(chosen)), Ok(n(want)), "{total}P{chosen}");
+    }
+}
+
+#[test]
+fn choosing_more_than_total_gives_zero() {
+    for (total, chosen) in [("0", "1"), ("2", "5"), ("5", "6"), ("5", "79228162514264337593543950335")] {
+        assert_eq!(Op::Combination.apply(n(total), n(chosen)), Ok(n("0")), "{total}C{chosen}");
+        assert_eq!(Op::Permutation.apply(n(total), n(chosen)), Ok(n("0")), "{total}P{chosen}");
+    }
+}
+
+#[test]
+fn combination_and_permutation_overflow() {
+    for (total, chosen) in [("100", "50"), ("1000000", "500000"), ("79228162514264337593543950335", "2"), ("79228162514264337593543950335", "39614081257132168796771975167")] {
+        assert_eq!(Op::Combination.apply(n(total), n(chosen)), Err(CalcError::Overflow), "{total}C{chosen}");
+    }
+    for (total, chosen) in [("28", "28"), ("1000000", "1000000"), ("79228162514264337593543950335", "2"), ("79228162514264337593543950335", "79228162514264337593543950335")] {
+        assert_eq!(Op::Permutation.apply(n(total), n(chosen)), Err(CalcError::Overflow), "{total}P{chosen}");
+    }
+}
+
+#[test]
+fn largest_combinations_before_overflow() {
+    let cases = [
+        ("398065729532861", "2", "79228162514264224029774656230", "398065729532862"),
+        ("7804473520", "3", "79228162511152703684223930640", "7804473521"),
+        ("1568963", "5", "79228146471321915192338827152", "1568964"),
+        ("3519", "10", "79226595373642581214104429753", "3520"),
+        ("240", "20", "73210697856075176616272497080", "241"),
+        ("125", "30", "68709433170709712286699239600", "126"),
+        ("99", "49", "50445672272782096667406248628", "100"),
+        ("99", "50", "50445672272782096667406248628", "100"),
+    ];
+    for (total, chosen, want, too_large) in cases {
+        assert_eq!(Op::Combination.apply(n(total), n(chosen)), Ok(n(want)), "{total}C{chosen}");
+        assert_eq!(Op::Combination.apply(n(too_large), n(chosen)), Err(CalcError::Overflow), "{too_large}C{chosen}");
+    }
+}
+
+#[test]
+fn largest_permutations_before_overflow() {
+    let cases = [
+        ("281474976710656", "2", "79228162514264056118567239680", "281474976710657"),
+        ("4294967297", "3", "79228162514264337589248983040", "4294967298"),
+        ("602250", "5", "79227660541216103700933204000", "602251"),
+        ("780", "10", "78666211046819656880448192000", "781"),
+        ("37", "20", "38696203475348894008934400000", "38"),
+        ("27", "26", "10888869450418352160768000000", "28"),
+    ];
+    for (total, chosen, want, too_large) in cases {
+        assert_eq!(Op::Permutation.apply(n(total), n(chosen)), Ok(n(want)), "{total}P{chosen}");
+        assert_eq!(Op::Permutation.apply(n(too_large), n(chosen)), Err(CalcError::Overflow), "{too_large}P{chosen}");
+    }
+}
+
+#[test]
+fn permutation_is_combination_times_factorial() {
+    for total in 0..=27 {
+        for chosen in 0..=total {
+            let (total, chosen) = (n(&total.to_string()), n(&chosen.to_string()));
+            let combination = Op::Combination.apply(total, chosen).unwrap();
+            let factorial = UnaryOp::Factorial.apply(chosen).unwrap();
+            assert_eq!(Op::Permutation.apply(total, chosen), combination.mul(factorial), "{total}P{chosen}");
+        }
+    }
+}
+
+#[test]
+fn combination_and_permutation_of_negative_or_non_integer_are_domain_errors() {
+    let cases = [
+        ("-5", "2"),
+        ("-5", "0"),
+        ("5", "-2"),
+        ("0", "-1"),
+        ("-5", "-2"),
+        ("-2", "-5"),
+        ("-2", "-2"),
+        ("5.5", "2"),
+        ("5.5", "0"),
+        ("5", "2.5"),
+        ("5.5", "2.5"),
+        ("2.5", "2.5"),
+        ("2.5", "5"),
+        ("2", "5.5"),
+        ("-2.5", "5"),
+        ("5", "-2.5"),
+        ("5", "0.0000000000000000000000000001"),
+        ("-79228162514264337593543950335", "1"),
+        ("1", "-79228162514264337593543950335"),
+        ("0.5", "79228162514264337593543950335"),
+        ("79228162514264337593543950335", "0.5"),
+    ];
+    for (total, chosen) in cases {
+        assert_eq!(Op::Combination.apply(n(total), n(chosen)), Err(CalcError::Domain), "({total})C({chosen})");
+        assert_eq!(Op::Permutation.apply(n(total), n(chosen)), Err(CalcError::Domain), "({total})P({chosen})");
+    }
+}
+
+#[test]
+fn combination_and_permutation_of_negative_zero() {
+    let zero = n("0").neg().unwrap();
+    for op in [Op::Combination, Op::Permutation] {
+        assert_eq!(op.apply(zero, zero), Ok(n("1")), "{op:?}");
+        assert_eq!(op.apply(n("5"), zero), Ok(n("1")), "{op:?}");
+        assert_eq!(op.apply(zero, n("5")), Ok(n("0")), "{op:?}");
+    }
+}
+
+#[test]
 fn percent() {
     let cases = [
         ("5", "0.05"),
@@ -341,6 +604,9 @@ fn only_postfix_operators_are_not_prefix() {
 fn precedence_order() {
     assert_eq!(Op::Add.prec(), Op::Sub.prec());
     assert_eq!(Op::Mul.prec(), Op::Div.prec());
+    assert_eq!(Op::Mul.prec(), Op::Mod.prec());
+    assert_eq!(Op::Mul.prec(), Op::Rem.prec());
+    assert_eq!(Op::Combination.prec(), Op::Permutation.prec());
 
     assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Abs.prec());
     assert_eq!(UnaryOp::Neg.prec(), UnaryOp::Ln.prec());
@@ -351,13 +617,14 @@ fn precedence_order() {
     assert!(Prec::Lowest < Op::Add.prec());
     assert!(Op::Add.prec() < Op::Mul.prec());
     assert!(Op::Mul.prec() < UnaryOp::Neg.prec());
-    assert!(UnaryOp::Neg.prec() < Op::Pow.prec());
+    assert!(UnaryOp::Neg.prec() < Op::Combination.prec());
+    assert!(Op::Combination.prec() < Op::Pow.prec());
     assert!(Op::Pow.prec() < UnaryOp::Factorial.prec());
 }
 
 #[test]
 fn associativity() {
-    for op in [Op::Add, Op::Sub, Op::Mul, Op::Div] {
+    for op in [Op::Add, Op::Sub, Op::Mul, Op::Div, Op::Mod, Op::Rem, Op::Combination, Op::Permutation] {
         assert_eq!(op.assoc(), Assoc::Left, "{op:?}");
     }
     assert_eq!(Op::Pow.assoc(), Assoc::Right);

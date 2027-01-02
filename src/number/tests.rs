@@ -107,6 +107,46 @@ fn is_integer() {
 }
 
 #[test]
+fn gcd() {
+    let cases = [
+        ("4", "2", "2"),
+        ("2", "4", "2"),
+        ("12", "18", "6"),
+        ("7", "5", "1"),
+        ("9", "9", "9"),
+        ("4", "0", "4"),
+        ("0", "4", "4"),
+        ("12.0", "18", "6"),
+        ("79228162514264337593543950335", "5", "5"),
+    ];
+    for (left, right, want) in cases {
+        assert_eq!(n(left).gcd(n(right)), Ok(n(want)), "gcd({left}, {right})");
+    }
+}
+
+#[test]
+fn gcd_errors() {
+    assert_eq!(n("0").gcd(n("0")), Err(CalcError::DivByZero));
+    for (left, right) in [("1.5", "3"), ("3", "1.5"), ("1.5", "0.5")] {
+        assert_eq!(n(left).gcd(n(right)), Err(CalcError::Domain), "gcd({left}, {right})");
+    }
+}
+
+#[test]
+fn rem() {
+    let cases = [
+        ("7", "3", "1"),
+        ("3", "7", "3"),
+        ("6", "3", "0"),
+        ("0", "3", "0"),
+        ("79228162514264337593543950335", "10", "5"),
+    ];
+    for (left, right, want) in cases {
+        assert_eq!(n(left).rem(n(right)), Ok(n(want)), "{left} rem {right}");
+    }
+}
+
+#[test]
 fn to_fraction_of_decimals_and_integers() {
     let cases = [
         ("0", (0, 1)),
